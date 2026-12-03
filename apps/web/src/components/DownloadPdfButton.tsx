@@ -54,6 +54,8 @@ export function DownloadPdfButton({ token, report }: DownloadPdfButtonProps) {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+    } catch {
+      setError("PDF download failed. Your report is saved; please try downloading again.");
     } finally {
       setIsDownloading(false);
     }
@@ -92,7 +94,7 @@ export function DownloadPdfButton({ token, report }: DownloadPdfButtonProps) {
         </span>
       </button>
       {error && (
-        <p className="text-xs text-red-600 max-w-[160px] text-right">{error}</p>
+        <p role="alert" className="text-xs text-red-600 max-w-[160px] text-right">{error}</p>
       )}
     </div>
   );

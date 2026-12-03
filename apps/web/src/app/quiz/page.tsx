@@ -72,6 +72,8 @@ export default function QuizPage() {
         const result = calculateScore(currentAnswers as Record<string, number>);
         sessionStorage.setItem("scorekit_answers", JSON.stringify(currentAnswers));
         sessionStorage.setItem("scorekit_result", JSON.stringify(result));
+        // A newly completed quiz starts a new submission; gate retries keep its ID.
+        sessionStorage.removeItem("scorekit_submission");
         router.push("/email");
       } else {
         // Move to next section intro
@@ -129,6 +131,7 @@ export default function QuizPage() {
     const result = calculateScore(testAnswers as Record<string, number>);
     sessionStorage.setItem("scorekit_answers", JSON.stringify(testAnswers));
     sessionStorage.setItem("scorekit_result", JSON.stringify(result));
+    sessionStorage.removeItem("scorekit_submission");
     router.push("/email");
   };
 

@@ -2,66 +2,58 @@ import { NextRequest, NextResponse } from "next/server";
 import { renderPdf } from "../pdf/route";
 import { getEmailProvider } from "@/lib/email-provider";
 import { getActiveTemplateContent } from "@/lib/active-template";
+import { getReportStore } from "@/lib/report-store";
+import { EmailRejectedError } from "@/lib/email-provider/brevo";
 import type { ReportRecord } from "@/lib/report-store/types";
 
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  let body: { token: string; report: ReportRecord };
-
+  let token: string;
   try {
-    body = (await req.json()) as { token: string; report: ReportRecord };
+    const body = await req.json();
+    token = body.token;
+    if (typeof token !== "string" || !/^[0-9a-f-]{36}$/i.test(token)) throw new Error();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid report token" }, { status: 400 });
   }
 
-  if (!body?.token || !body?.report) {
-    return NextResponse.json({ error: "Missing token or report" }, { status: 400 });
-  }
-
-  if (body.report.token !== body.token) {
-    return NextResponse.json({ error: "Token mismatch" }, { status: 400 });
-  }
-
+  let store: ReturnType<typeof getReportStore> | undefined;
+  let claimed = false;
+  let providerStarted = false;
   try {
-    // Step 1: Generate PDF
-    const pdfBuffer = await renderPdf(body.report);
-    const pdfBase64 = pdfBuffer.toString("base64");
-
-    // Step 2: Send email with PDF attachment via configured provider
-    const emailProvider = getEmailProvider();
+    store = getReportStore();
+    // The recipient and scores come only from the stored report, not request data.
+    const report = await store.getReport(token);
+    if (!report || report.templateId !== getActiveTemplateContent().meta.templateId) {
+      return NextResponse.json({ error: "Report not found" }, { status: 404 });
+    }
+    claimed = await store.claimEmailDelivery(token);
+    if (!claimed) {
+      const delivery = await store.getEmailDelivery(token);
+      return NextResponse.json({ status: delivery?.status ?? "unknown" }, { status: delivery?.status === "accepted" ? 200 : 202 });
+    }
+    const pdfBuffer = await renderPdf(report);
     const template = getActiveTemplateContent();
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-    const reportUrl = `${appUrl}/report/${body.token}`;
-
-    await emailProvider.sendEmail({
-      to: { email: body.report.lead.email, name: body.report.lead.name },
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+    if (!appUrl) throw new Error("Public report URL is not configured");
+    const reportUrl = `${appUrl.replace(/\/$/, "")}/report/${token}`;
+    providerStarted = true;
+    await getEmailProvider().sendEmail({
+      to: { email: report.lead.email, name: report.lead.name },
       subject: `Your ${template.meta.templateName} is ready`,
-      htmlBody: buildEmailHtml(body.report, reportUrl, template),
-      attachments: [
-        {
-          name: `${template.meta.templateId}-report-${body.token.slice(0, 8)}.pdf`,
-          content: pdfBase64,
-          contentType: "application/pdf",
-        },
-      ],
+      htmlBody: buildEmailHtml(report, reportUrl, template),
+      attachments: [{ name: `${template.meta.templateId}-report-${token.slice(0, 8)}.pdf`, content: pdfBuffer.toString("base64"), contentType: "application/pdf" }],
     });
-
-    console.log(`[EMAIL] Sent report ${body.token} to ${body.report.lead.email}`);
-    return NextResponse.json({ ok: true });
+    await store.setEmailDelivery(token, { status: "accepted", updatedAt: new Date().toISOString() });
+    // Provider acceptance is not evidence of inbox receipt.
+    console.log(`[EMAIL] Provider accepted report ${token}`);
+    return NextResponse.json({ status: "accepted" });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error("[EMAIL] Delivery failed:", err);
-    return NextResponse.json(
-      {
-        error: "Email delivery failed",
-        message,
-        ...(process.env.NODE_ENV === "development"
-          ? { stack: err instanceof Error ? err.stack : undefined }
-          : {}),
-      },
-      { status: 500 }
-    );
+    const status = !providerStarted || err instanceof EmailRejectedError ? "failed" : "unknown";
+    if (claimed && store) await store.setEmailDelivery(token, {status, updatedAt: new Date().toISOString()}).catch(() => {});
+    console.error("[EMAIL] Submission failed:", err);
+    return NextResponse.json({ status, error: "Email submission could not be confirmed. Your report and PDF remain available." }, { status: 503 });
   }
 }
 

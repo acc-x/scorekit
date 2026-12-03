@@ -11,10 +11,15 @@ export default async function ReportPage({
 
   // Server-side fetch (works when Upstash is configured).
   // Falls back to null in local dev (localStorage not available server-side).
-  const store = getReportStore();
-  const initialReport = await store.getReport(id).catch(() => null);
-
+  let loadFailed = false;
+  let initialReport = null;
+  let delivery = null;
+  try {
+    const store = getReportStore();
+    initialReport = await store.getReport(id);
+    delivery = await store.getEmailDelivery(id).catch(() => null);
+  } catch { loadFailed = true; }
   const content = getActiveTemplateContent();
 
-  return <ReportView token={id} initialReport={initialReport} content={content} />;
+  return <ReportView token={id} initialReport={initialReport} content={content} delivery={delivery} loadFailed={loadFailed} />;
 }

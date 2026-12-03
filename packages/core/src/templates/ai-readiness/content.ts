@@ -153,9 +153,9 @@ export const aiReadinessContent: TemplateContent = {
     templateId: "ai-readiness",
     templateName: "AI Readiness Assessment",
     version: "1.0.0",
-    pageTitle: "AI Readiness Assessment | Accelerator-X",
+    pageTitle: "AI Readiness Assessment | Accelerator X",
     description:
-      "Discover how AI-ready your organisation is with our comprehensive assessment. Get personalised insights and actionable recommendations.",
+      "A leadership self-assessment of your organisation’s AI readiness across leadership, data, people, processes and culture.",
     reportTitle: "AI Readiness Report",
   },
 
@@ -170,7 +170,7 @@ export const aiReadinessContent: TemplateContent = {
     //   2. Update name, colors, and typography below
     //   3. Register in apps/web/src/lib/active-template.ts
     //   4. Deploy with SCOREKIT_TEMPLATE_ID=ai-readiness-solutions
-    name: "Accelerator-X",
+    name: "Accelerator X",
     // Web logo: PNG (works in both <img> and pdfkit — no conversion needed)
     // Source: accelerator-x-website/assets/icons/AX-wordmark-and-logo.png
     // To replace with SVG later: add .svg file, update logoPath, run pnpm convert-logos
@@ -208,7 +208,7 @@ export const aiReadinessContent: TemplateContent = {
   landing: {
     headline: "Is your organisation ready for AI?",
     subheadline:
-      "Discover where you stand, uncover hidden gaps, and get a clear roadmap for AI transformation—tailored to your business.",
+      "Take stock of your organisation’s AI readiness across leadership, data, people, processes and culture. Get scored results and suggested next steps based on your answers.",
     ctaText: "Take the Assessment",
     timeEstimate: "10 minutes",
     valueProps: [
@@ -229,7 +229,7 @@ export const aiReadinessContent: TemplateContent = {
       },
     ],
     trustLine:
-      "Join hundreds of organisations who have used this assessment to accelerate their AI journey.",
+      "Free. 30 questions, about 10 minutes. Review your report on screen, download the PDF, and request a copy by email.",
   },
 
   report: {
@@ -254,22 +254,22 @@ export const aiReadinessContent: TemplateContent = {
     Starting: {
       headline: "You're at the starting line — and that's a great place to be",
       intro:
-        "Most organisations at your stage are overwhelmed by AI hype but unclear on where to begin. The good news? You're now armed with clarity. This report identifies exactly where to focus first, so you can make meaningful progress without wasted effort or budget.",
+        "Your answers suggest early foundations for AI adoption. Use the lower-scoring areas to choose a manageable first step. This is a leader’s self-report about the organisation, not an independently validated audit of employee capability.",
     },
     Emerging: {
       headline: "You've taken the first steps — now it's time to build momentum",
       intro:
-        "Your organisation has begun its AI journey, but like many at this stage, progress may feel inconsistent. Some pockets of experimentation exist, but they're not yet connected to a coherent strategy. This report shows you how to turn scattered efforts into systematic progress.",
+        "Your answers suggest some AI activity, with opportunities to connect experimentation to a clearer strategy. This is a leader’s self-report about the organisation, not an independently validated audit of employee capability.",
     },
     Progressing: {
       headline: "You're making real progress — let's accelerate it",
       intro:
-        "Your organisation has moved beyond experimentation into genuine AI adoption. You have some foundations in place, but there are clear opportunities to deepen impact and scale what's working. This report identifies the gaps that, once closed, will unlock your next level of capability.",
+        "Your answers suggest established foundations, with opportunities to make adoption more consistent across the firm. This is a leader’s self-report about the organisation, not an independently validated audit of employee capability.",
     },
     Leader: {
-      headline: "You're leading the pack — here's how to stay ahead",
+      headline: "Your answers indicate strong readiness",
       intro:
-        "Congratulations. Your organisation demonstrates strong AI readiness across multiple dimensions. But leadership is never static. This report highlights opportunities to extend your advantage and avoid the complacency that catches many high performers.",
+        "Your answers suggest strong readiness across several areas. Review the lower-scoring areas and check these impressions with your team. This is a leader’s self-report about the organisation, not an independently validated audit of employee capability.",
     },
   },
 
