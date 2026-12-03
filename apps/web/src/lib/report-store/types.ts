@@ -26,13 +26,22 @@ export interface ReportRecord {
 }
 
 export interface CreateReportInput {
+  submissionId?: string;
   templateId: string;
   answers: Record<string, unknown>;
   result: ScoreResult;
   lead: Lead;
 }
 
+export interface EmailDelivery {
+  status: "sending" | "accepted" | "failed" | "unknown";
+  updatedAt: string;
+}
+
 export interface ReportStore {
+  getEmailDelivery(token: ReportToken): Promise<EmailDelivery | null>;
+  claimEmailDelivery(token: ReportToken): Promise<boolean>;
+  setEmailDelivery(token: ReportToken, delivery: EmailDelivery): Promise<void>;
   createReport(input: CreateReportInput): Promise<{ token: ReportToken }>;
   getReport(token: ReportToken): Promise<ReportRecord | null>;
 }

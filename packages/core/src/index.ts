@@ -8,3 +8,5 @@ export * from './types';
 export * from './template-loader';
 export * from './templates';
 export * from './report-answer-mapping';
+
+export { scoreLevelForPillar } from "./score-level";

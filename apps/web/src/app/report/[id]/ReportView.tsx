@@ -1,34 +1,40 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { type ScoreLevel, mapAnswersToPillars, type Template } from "@scorekit/core";
+import { scoreLevelForPillar, mapAnswersToPillars, type Template } from "@scorekit/core";
 import { sections, getQuestionsForSection } from "@/lib/questions";
 import { useReport } from "@/lib/report-store/useReport";
-import type { ReportRecord, ScoreResult } from "@/lib/report-store/types";
+import type { EmailDelivery, ReportRecord, ScoreResult } from "@/lib/report-store/types";
 import type { TemplateContent } from "@/lib/active-template";
 import { SiteHeader } from "@/components/SiteHeader";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 
 interface ReportViewProps {
   token: string;
+  delivery?: EmailDelivery | null;
+  loadFailed?: boolean;
   /** Pre-fetched server-side (Upstash). Null in local-dev (falls back to useReport/localStorage). */
   initialReport: ReportRecord | null;
   content: TemplateContent;
 }
 
-function getScoreLevel(score: number): ScoreLevel {
-  if (score <= 2) return "low";
-  if (score <= 3.5) return "medium";
-  return "high";
-}
 
-export function ReportView({ token, initialReport, content }: ReportViewProps) {
+export function ReportView({ token, initialReport, content, delivery, loadFailed }: ReportViewProps) {
   const router = useRouter();
+  const [emailStatus, setEmailStatus] = useState(delivery?.status);
+  const sendEmail = async () => {
+    setEmailStatus("sending");
+    try {
+      const response = await fetch("/api/report/email", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({token})});
+      const result = await response.json();
+      setEmailStatus(result.status ?? "unknown");
+    } catch { setEmailStatus("unknown"); }
+  };
 
   // useReport fetches from localStorage when Upstash is not configured (dev only).
   // When initialReport is provided (Upstash/production path), this hook is effectively idle.
-  const { report: hookReport, isLoading } = useReport(initialReport ? undefined : token);
+  const { report: hookReport, isLoading } = useReport(initialReport || loadFailed ? undefined : token);
   const report: ReportRecord | null = initialReport ?? hookReport;
 
   const { bandIntros, pillarLabels, pillarInsights, nextSteps, cta } = content;
@@ -84,6 +90,10 @@ export function ReportView({ token, initialReport, content }: ReportViewProps) {
     const answers = report.answers as Record<string, number | string | string[]>;
     return mapAnswersToPillars({ template: pseudoTemplate, answers });
   }, [report, content, reportTitle, cta]);
+
+  if (loadFailed) {
+    return <main className="page-bg min-h-screen flex items-center justify-center px-4"><div role="alert" className="card max-w-md text-center"><h1 className="section-heading mb-2">Report temporarily unavailable</h1><p>We could not reach report storage. Keep this link and refresh later; you do not need to repeat the assessment.</p></div></main>;
+  }
 
   if (isLoading) {
     return (
@@ -168,7 +178,7 @@ export function ReportView({ token, initialReport, content }: ReportViewProps) {
           <div className="grid gap-2">
             {Object.entries(result.pillarScores).map(([pillarId, score]) => {
               const percentage = (score / 5) * 100;
-              const level = getScoreLevel(score);
+              const level = scoreLevelForPillar(score);
               // low/high use semantic colours; medium uses the brand primary so it
               // inherits correctly from any template rather than hardcoding amber.
               const barColor = level === "low"
@@ -204,7 +214,7 @@ export function ReportView({ token, initialReport, content }: ReportViewProps) {
           </h2>
           <div className="space-y-3">
             {priorityPillars.map(([pillarId, score]) => {
-              const level = getScoreLevel(score);
+              const level = scoreLevelForPillar(score);
               const insight = pillarInsights[pillarId]?.[level];
               if (!insight) return null;
               const borderColors = { low: "border-l-red-500", medium: "border-l-amber-500", high: "border-l-emerald-500" };
@@ -223,7 +233,7 @@ export function ReportView({ token, initialReport, content }: ReportViewProps) {
         </section>
 
         {/* Strength Callout */}
-        {strongestPillar && getScoreLevel(strongestPillar[1]) !== "low" && (
+        {strongestPillar && scoreLevelForPillar(strongestPillar[1]) !== "low" && (
           <section className="mb-10">
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5">
               <div className="flex items-start gap-4">
@@ -237,7 +247,7 @@ export function ReportView({ token, initialReport, content }: ReportViewProps) {
                     Your Strongest Area: {pillarLabels[strongestPillar[0]] || strongestPillar[0]}
                   </h3>
                   <p className="text-emerald-700">
-                    {pillarInsights[strongestPillar[0]]?.[getScoreLevel(strongestPillar[1])]?.insight}
+                    {pillarInsights[strongestPillar[0]]?.[scoreLevelForPillar(strongestPillar[1])]?.insight}
                   </p>
                 </div>
               </div>
@@ -259,7 +269,7 @@ export function ReportView({ token, initialReport, content }: ReportViewProps) {
                 .filter((pillar) => pillar.pillarId in result.pillarScores)
                 .map((pillar) => {
                   const pillarScore = result.pillarScores[pillar.pillarId];
-                  const pillarLevel = getScoreLevel(pillarScore);
+                  const pillarLevel = scoreLevelForPillar(pillarScore);
                   const borderClass = pillarLevel === "low" ? "border-l-red-500" : pillarLevel === "high" ? "border-l-emerald-500" : "border-l-amber-500";
                   return (
                 <div key={pillar.pillarId} className={`bg-white rounded-lg border border-gray-200 border-l-4 ${borderClass} overflow-hidden`}>
@@ -381,8 +391,15 @@ export function ReportView({ token, initialReport, content }: ReportViewProps) {
             Prepared for <strong>{lead.name}</strong> at <strong>{lead.company}</strong>
           </p>
           <p className="mb-4">
-            Your PDF report is available via the Download button above. A copy has been sent to your email.
+            Your PDF report is available via the Download button above.
           </p>
+          <p role="status" className="mb-4">
+            {emailStatus === "accepted" ? "Our email provider has accepted the report email. Check your inbox and spam folder; inbox delivery is not yet confirmed." :
+             emailStatus === "failed" ? "We could not submit your report email. You can download the PDF now or retry email below." :
+             emailStatus === "sending" || emailStatus === "unknown" ? "Email submission is unconfirmed. Check your inbox before requesting help; we will not automatically send a duplicate. Your PDF is available above." :
+             "Email delivery has not been confirmed for this report. Your PDF is available above."}
+          </p>
+          {emailStatus === "failed" && <button className="btn-primary mb-4" onClick={sendEmail}>Retry report email</button>}
           <p className="text-xs text-gray-400">Report ID: {report.token}</p>
         </footer>
       </div>

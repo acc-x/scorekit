@@ -1,5 +1,7 @@
 import type { EmailProvider, SendEmailInput } from "./types";
 
+export class EmailRejectedError extends Error {}
+
 export function createBrevoEmailProvider(): EmailProvider {
   const apiKey = process.env.BREVO_API_KEY!;
   const defaultFromEmail = process.env.EMAIL_FROM;
@@ -24,6 +26,7 @@ export function createBrevoEmailProvider(): EmailProvider {
 
       const res = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
+        signal: AbortSignal.timeout(15000),
         headers: {
           "api-key": apiKey,
           "content-type": "application/json",
@@ -33,7 +36,8 @@ export function createBrevoEmailProvider(): EmailProvider {
 
       if (!res.ok) {
         const body = await res.text();
-        throw new Error(`Brevo error ${res.status}: ${body}`);
+        if (res.status >= 400 && res.status < 500) throw new EmailRejectedError(`Brevo rejected email (${res.status})`);
+        throw new Error(`Brevo response uncertain (${res.status}): ${body}`);
       }
     },
   };

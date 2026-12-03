@@ -16,6 +16,9 @@ function generateToken(): ReportToken {
 
 export function createLocalReportStore(): ReportStore {
   return {
+    async getEmailDelivery() { return null; },
+    async claimEmailDelivery() { throw new Error("Email requires persistent server storage"); },
+    async setEmailDelivery() { throw new Error("Email requires persistent server storage"); },
     async createReport(input: CreateReportInput) {
       if (typeof localStorage === "undefined") {
         throw new Error(

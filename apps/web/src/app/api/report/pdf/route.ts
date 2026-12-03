@@ -1,3 +1,4 @@
+import { scoreLevelForPillar } from "@scorekit/core";
 import { buildPdfTheme } from "./theme";
 import PDFDocument from "pdfkit";
 import fs from "node:fs";
@@ -49,11 +50,7 @@ function scoreColor(score: number, primary: string): string {
   return "#10b981";
 }
 
-function toLevel(score: number): "low" | "medium" | "high" {
-  if (score <= 2.2) return "low";
-  if (score <= 3.6) return "medium";
-  return "high";
-}
+
 
 function levelLabel(l: "low" | "medium" | "high"): string {
   if (l === "low") return "Needs focus";
@@ -562,7 +559,7 @@ function renderPage2InsightsAndRecommendations(
 
   // Strength callout — expanded to include insight text and score chip (HTML parity).
   if (strongest) {
-    const level = toLevel(strongest.score);
+    const level = scoreLevelForPillar(strongest.score);
     const strengthInsightText = pillarInsights[strongest.pillarId]?.[level]?.insight ?? "";
 
     const innerX = pageX + 18;
@@ -649,7 +646,7 @@ function renderPage2InsightsAndRecommendations(
   // cursorY. This avoids the bug where y-positions computed from a pre-pagination
   // cursorY become invalid after a page break resets cursorY.
   for (const p of focus) {
-    const level = toLevel(p.score);
+    const level = scoreLevelForPillar(p.score);
     const insight = pillarInsights[p.pillarId]?.[level];
     const rec = recommendations[p.pillarId];
 

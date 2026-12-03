@@ -1,5 +1,8 @@
 # Environment Variables
 
+For the live AX organisation assessment, use [the current recovery/runbook](READINESS-RECOVERY.md). The retired `n8n.heyandycarroll.com` host is blocked; a configured webhook is not verified lead ingestion. Production requires working persistent storage.
+
+
 All variables are set per Vercel project (one project per client deployment).
 Copy `apps/web/.env.example` to `apps/web/.env.local` for local development.
 

@@ -1,5 +1,10 @@
 # Now
 
+## 3 December 2026 — readiness recovery in progress
+
+The organisation readiness assessment is held pending full production verification under reopened #33. Its Upstash database was archived for inactivity. Historical “shipped” statements below do not establish current report delivery or lead ingestion. See [operation and recovery](../04-ops/READINESS-RECOVERY.md). Individual capability deployment and blended reporting remain separate work.
+
+
 ## NOW: Current Focus
 
 **Status**: Building  

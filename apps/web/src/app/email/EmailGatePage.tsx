@@ -44,6 +44,10 @@ export function EmailGatePage({ heading, subheading, ctaText, templateId, privac
   const sendWebhook = (payload: Record<string, unknown>) => {
     const webhookUrl = process.env.NEXT_PUBLIC_WEBHOOK_URL;
     if (!webhookUrl) return;
+    // Retired AX receiver: do not send respondent data to an unmaintained host.
+    try {
+      if (new URL(webhookUrl).hostname === "n8n.heyandycarroll.com") return;
+    } catch { return; }
     fetch(webhookUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -72,27 +76,30 @@ export function EmailGatePage({ heading, subheading, ctaText, templateId, privac
       const result = JSON.parse(storedResult) as ScoreResult;
       const normalizedWebsite = normalizeWebsite(website);
 
-      // Create report server-side so Upstash env vars are available
+      const payload = { templateId, answers, result, lead: { email, name, company, role, website: normalizedWebsite } };
+      const payloadJson = JSON.stringify(payload);
+      const previous = JSON.parse(sessionStorage.getItem("scorekit_submission") ?? "null") as { payload: string; id: string } | null;
+      const submissionId = previous?.payload === payloadJson ? previous.id : crypto.randomUUID();
+      // Persist before the request, including when its response is lost.
+      sessionStorage.setItem("scorekit_submission", JSON.stringify({ payload: payloadJson, id: submissionId }));
       const createRes = await fetch("/api/report/create", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          templateId,
-          answers,
-          result,
-          lead: { email, name, company, role, website: normalizedWebsite },
-        }),
+        body: JSON.stringify({ ...payload, submissionId }),
       });
 
       if (!createRes.ok) {
         const errText = await createRes.text().catch(() => "Unknown error");
         console.error("[REPORT] Failed to create report:", errText);
-        setSubmitError("Something went wrong generating your report. Please try again.");
+        setSubmitError(createRes.status === 400
+          ? "We could not validate your assessment. Check your details and complete all scored questions before submitting again."
+          : "Report storage is temporarily unavailable. Your answers are saved in this tab. Please retry here; we will use the same submission reference.");
         setIsSubmitting(false);
         return;
       }
 
       const { token, report: reportRecord } = await createRes.json() as { token: string; report: import("@/lib/report-store/types").ReportRecord };
+      if (!token || !reportRecord) throw new Error("Report creation was not confirmed");
 
       // Fire-and-forget webhook for Airtable/n8n ingestion
       if (typeof window !== "undefined") {
@@ -118,19 +125,18 @@ export function EmailGatePage({ heading, subheading, ctaText, templateId, privac
         });
       }
 
-      // Trigger email delivery asynchronously (don't wait for it)
-      if (reportRecord) {
-        fetch("/api/report/email", {
+      // Await the attempt; the report page reads the persistent delivery status.
+      // Email failure must never hide a successfully created report.
+      try {
+        await fetch("/api/report/email", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ token, report: reportRecord }),
-        }).catch((error) => {
-          console.error("Failed to trigger email delivery:", error);
+          body: JSON.stringify({ token }),
+          signal: AbortSignal.timeout(45000),
         });
+      } catch (error) {
+        console.error("Email submission could not be confirmed:", error);
       }
-
-      // Brief delay for UX feedback
-      await new Promise((resolve) => setTimeout(resolve, 500));
 
       router.push(`/report/${token}`);
     } catch (err) {
@@ -254,7 +260,7 @@ export function EmailGatePage({ heading, subheading, ctaText, templateId, privac
             </p>
 
             {submitError && (
-              <p className="text-sm text-red-600 text-center mt-2">{submitError}</p>
+              <p role="alert" className="text-sm text-red-600 text-center mt-2">{submitError}</p>
             )}
           </div>
         </div>
