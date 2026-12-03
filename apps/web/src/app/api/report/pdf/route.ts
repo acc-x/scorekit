@@ -113,10 +113,9 @@ function renderPage1ExecutiveSnapshot(
   doc: PDFKit.PDFDocument,
   report: ReportRecord,
   theme: ReturnType<typeof buildPdfTheme>,
-  reportUrl: string,
 ) {
   const { colors } = theme;
-  const { pillarLabels, bandIntros, nextSteps, cta } = content;
+  const { pillarLabels, bandIntros, recommendations } = content;
 
   const pageW = doc.page.width;
   const pageH = doc.page.height;
@@ -124,20 +123,8 @@ function renderPage1ExecutiveSnapshot(
   const contentW = pageW - doc.page.margins.left - doc.page.margins.right;
 
   const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-  // shorten() is kept only for UI copy that has hard layout constraints (button labels,
-  // CTA headline). Narrative content (band intro, step descriptions, insights) is shown in full.
-  const shorten = (s: string, maxLen: number) => (s.length <= maxLen ? s : `${s.slice(0, maxLen - 1).trimEnd()}…`);
-  const fitTextToWidth = (text: string, maxWidth: number, minChars = 10) => {
-    if (doc.widthOfString(text) <= maxWidth) return text;
-    for (let n = text.length; n > minChars; n--) {
-      const candidate = `${text.slice(0, n - 1).trimEnd()}…`;
-      if (doc.widthOfString(candidate) <= maxWidth) return candidate;
-    }
-    return `${text.slice(0, minChars - 1).trimEnd()}…`;
-  };
 
   const headerH = 150;
-  const heroY = headerH - 52;
 
   doc.save().rect(0, 0, pageW, pageH).fill(colors.pageBg).restore();
   doc.save().rect(0, 0, pageW, headerH).fill(colors.headerBg).restore();
@@ -210,6 +197,12 @@ function renderPage1ExecutiveSnapshot(
 
   doc
     .font("Helvetica-Bold")
+    .fontSize(10)
+    .fillColor(colors.headerText)
+    .text("EXECUTIVE SNAPSHOT", headerTextX, 32, { width: contentW, align: "right" });
+
+  doc
+    .font("Helvetica-Bold")
     .fontSize(22)
     .fillColor(colors.headerText)
     .text(content.meta.templateName, headerTextX, headerTextY, { width: contentW });
@@ -218,18 +211,13 @@ function renderPage1ExecutiveSnapshot(
     .font("Helvetica")
     .fontSize(10)
     .fillColor(colors.headerText)
-    .text(`${report.lead.name} · ${report.lead.company}`, headerTextX, headerTextY + 28, { width: contentW });
-
-  doc
-    .font("Helvetica")
-    .fontSize(10)
-    .fillColor(colors.headerText)
-    .text("Executive snapshot", headerTextX, headerTextY + 46, { width: contentW });
+    .text(`Prepared for ${report.lead.name} · ${report.lead.company}`, headerTextX, headerTextY + 28, { width: contentW });
 
   const heroX = pageX;
+  const heroY = Math.max(108, doc.y + 12);
   const heroW = contentW;
 
-  const leftW = 188;
+  const leftW = 142;
   const heroPad = 18;
   const leftX = heroX + heroPad;
   const rightX = heroX + heroPad + leftW + 18;
@@ -238,22 +226,17 @@ function renderPage1ExecutiveSnapshot(
   const bandLabel = report.result.band;
   const bandCopy = bandIntros[bandLabel];
   const bandHeadline = bandCopy?.headline ?? PDF_LABEL_DEFAULTS.heroHeadline;
-  // Full band intro — not truncated. Authored text should appear as written.
   const bandIntroText = bandCopy?.intro ?? "";
 
-  const heroHeadlineText = shorten(bandHeadline, 110);
-
-  // Measure hero height based on actual wrapped text
-  const heroHeadlineY = heroY + 20;
+  const heroHeadlineY = heroY + 36;
   doc.font("Helvetica-Bold").fontSize(14);
-  const heroHeadlineH = doc.heightOfString(heroHeadlineText, { width: rightW });
+  const heroHeadlineH = doc.heightOfString(bandHeadline, { width: rightW });
 
   const heroIntroY = heroHeadlineY + heroHeadlineH + 6;
   doc.font("Helvetica").fontSize(10);
   const introH = doc.heightOfString(bandIntroText, { width: rightW, lineGap: 2 });
 
-  // Max increased to 220 to accommodate full authored intro text without clipping.
-  const computedHeroH = clamp(Math.ceil(20 + heroHeadlineH + 6 + introH + 28), 140, 220);
+  const computedHeroH = Math.max(140, Math.ceil(heroIntroY - heroY + introH + 18));
 
   doc
     .save()
@@ -273,26 +256,30 @@ function renderPage1ExecutiveSnapshot(
     .fillColor(colors.text)
     .text(`${report.result.percentage}%`, leftX, heroY + 34);
 
+  const levelText = `Level: ${bandLabel}`;
   doc.font("Helvetica-Bold").fontSize(10);
-  const pillPadX = 10;
-  const pillPadY = 6;
-  const pillW = clamp(doc.widthOfString(bandLabel) + pillPadX * 2, 80, leftW);
-  const pillH = 10 + pillPadY * 2;
-  const pillX = leftX;
-  const pillY = heroY + computedHeroH - pillH - 16;
+  const pillW = Math.min(leftW, Math.ceil(doc.widthOfString(levelText)) + 20);
+  const pillH = Math.ceil(doc.heightOfString(levelText, { width: pillW - 20 })) + 12;
+  const pillY = heroY + 88;
 
-  doc.save().roundedRect(pillX, pillY, pillW, pillH, 999).fill(colors.headerBg).restore();
+  doc.save().roundedRect(leftX, pillY, pillW, pillH, 11).fill(colors.headerBg).restore();
   doc
     .font("Helvetica-Bold")
     .fontSize(10)
     .fillColor(colors.headerText)
-    .text(bandLabel, pillX + pillPadX, pillY + 6);
+    .text(levelText, leftX + 10, pillY + 6, { width: pillW - 20 });
+
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(10)
+    .fillColor(colors.mutedText)
+    .text("WHAT YOUR SCORE MEANS", rightX, heroY + 18, { width: rightW });
 
   doc
     .font("Helvetica-Bold")
     .fontSize(14)
     .fillColor(colors.text)
-    .text(heroHeadlineText, rightX, heroHeadlineY, { width: rightW });
+    .text(bandHeadline, rightX, heroHeadlineY, { width: rightW });
 
   doc
     .font("Helvetica")
@@ -306,119 +293,91 @@ function renderPage1ExecutiveSnapshot(
   const col1X = pageX;
   const col2X = pageX + colW + gutter;
 
-  const pillLabelFor = (pillarId: string) => pillarLabels[pillarId] || pillarId;
-  const pillarEntries = Object.entries(report.result.pillarScores).map(([pillarId, score]) => ({ pillarId, score }));
-  pillarEntries.sort((a, b) => a.score - b.score);
-  const weakest = pillarEntries[0];
-  const strongest = pillarEntries[pillarEntries.length - 1];
+  const scores = Object.entries(pillarLabels)
+    .filter(([id]) => id in report.result.pillarScores)
+    .map(([id, label]) => ({ id, label, score: report.result.pillarScores[id] }));
+  const rankedScores = [...scores].sort((a, b) => a.score - b.score);
+  const [lowest, secondLowest] = rankedScores;
+  const [secondHighest, highest] = rankedScores.slice(-2);
+  const priority = lowest && secondLowest && lowest.score < secondLowest.score ? lowest : undefined;
+  const strength = highest && secondHighest && highest.score > secondHighest.score ? highest : undefined;
+  const recommendation = priority ? recommendations[priority.id] : undefined;
 
   const drawSectionLabel = (x: number, y: number, label: string) => {
-    doc.font("Helvetica-Bold").fontSize(10).fillColor(colors.mutedText).text(label.toUpperCase(), x, y);
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(colors.mutedText).text(label.toUpperCase(), x, y, { width: colW });
   };
 
-  const drawDivider = (y: number) => {
-    doc.save().moveTo(pageX, y).lineTo(pageX + contentW, y).lineWidth(1).stroke(colors.border).restore();
-  };
+  drawSectionLabel(col1X, gridTopY, "Where to focus");
+  let leftY = doc.y + 12;
 
-  drawSectionLabel(col1X, gridTopY, "Next steps");
+  for (const [label, area] of [["Highest score", strength], ["Lowest score", priority]] as const) {
+    if (!area) continue;
 
-  let leftY = gridTopY + 18;
-
-  if (strongest && weakest) {
-    doc.font("Helvetica").fontSize(10).fillColor(colors.text);
-    const strengthText = `Strength: ${pillLabelFor(strongest.pillarId)} (${strongest.score.toFixed(1)}/5)`;
-    const oppText = `Opportunity: ${pillLabelFor(weakest.pillarId)} (${weakest.score.toFixed(1)}/5)`;
-
-    const strengthH = doc.heightOfString(strengthText, { width: colW });
-    doc.text(strengthText, col1X, leftY, { width: colW });
-    leftY += strengthH + 4;
-
-    const oppH = doc.heightOfString(oppText, { width: colW });
-    doc.text(oppText, col1X, leftY, { width: colW });
-    leftY += oppH + 10;
-  }
-
-  // Show all next steps (HTML parity — no arbitrary slice).
-  for (let i = 0; i < nextSteps.length; i++) {
-    const step = nextSteps[i];
-
-    const textX = col1X + 28;
-    const textW = colW - 28;
-    const titleY = leftY + 2;
-
-    doc.font("Helvetica-Bold").fontSize(11);
-    const titleH = doc.heightOfString(step.title, { width: textW, lineGap: 2 });
-
-    // Step 2 (index 1): inject the weakest pillar name to personalise the description,
-    // matching the HTML report's dynamic text ("For you, that's [pillar]. ...").
-    const descText =
-      i === 1 && weakest
-        ? `For you, that's ${pillLabelFor(weakest.pillarId)}. ${step.description}`
-        : step.description;
-
-    doc.font("Helvetica").fontSize(10);
-    const descY = titleY + titleH + 4;
-    const descH = doc.heightOfString(descText, { width: textW, lineGap: 2 });
-
-    const blockH = Math.max(24, titleH + 4 + descH);
-
-    doc.save().circle(col1X + 10, leftY + 10, 10).fill(colors.accent).restore();
+    drawSectionLabel(col1X, leftY, label);
     doc
       .font("Helvetica-Bold")
-      .fontSize(10)
-      .fillColor(colors.badgeText)
-      .text(String(i + 1), col1X + 7.5, leftY + 6.5);
+      .fontSize(13)
+      .fillColor(colors.text)
+      .text(`${area.label} · ${area.score.toFixed(1)}/5`, col1X, doc.y + 3, { width: colW });
+    leftY = doc.y + 14;
+  }
 
+  if (recommendation) {
+    drawSectionLabel(col1X, leftY, "A practical first step");
     doc
       .font("Helvetica-Bold")
       .fontSize(11)
       .fillColor(colors.text)
-      .text(step.title, textX, titleY, { width: textW, lineGap: 2 });
-
+      .text(recommendation.headline, col1X, doc.y + 4, { width: colW });
     doc
       .font("Helvetica")
       .fontSize(10)
       .fillColor(colors.mutedText)
-      .text(descText, textX, descY, { width: textW, lineGap: 2 });
-
-    leftY += blockH + 14;
+      .text(recommendation.action, col1X, doc.y + 4, { width: colW, lineGap: 2 });
+  } else {
+    const focusMessage = secondLowest && !priority
+      ? "There’s no single lowest score. Use the recommendations on the next page to choose a place to start."
+      : "See the next page for recommendations you can put into practice.";
+    doc.font("Helvetica").fontSize(10).fillColor(colors.text).text(focusMessage, col1X, leftY, { width: colW, lineGap: 2 });
   }
+  leftY = doc.y;
 
   drawSectionLabel(col2X, gridTopY, content.report?.pdfLabels?.pillarScores ?? PDF_LABEL_DEFAULTS.pillarScores);
-  let rightY = gridTopY + 18;
+  let rightY = doc.y + 12;
 
-  const orderedPillars = Object.keys(pillarLabels);
+  if (!scores.length) {
+    doc.font("Helvetica").fontSize(10).fillColor(colors.mutedText)
+      .text("No area scores available.", col2X, rightY, { width: colW });
+    rightY = doc.y;
+  }
+
   const barW = colW;
   const barH = 8;
 
-  // Colour-coded bars matching the HTML report: red (low), primary (medium), emerald (high).
-  for (const pillarId of orderedPillars) {
-    const score = report.result.pillarScores[pillarId] ?? 0;
+  for (const { label, score } of scores) {
     const barColor = scoreColor(score, colors.primary);
 
     doc
       .font("Helvetica")
       .fontSize(10)
       .fillColor(colors.text)
-      .text(pillLabelFor(pillarId), col2X, rightY, { width: colW - 60 });
+      .text(label, col2X, rightY, { width: colW - 40 });
+    const labelBottom = doc.y;
     doc
       .font("Helvetica-Bold")
       .fontSize(10)
       .fillColor(colors.mutedText)
-      .text(`${score.toFixed(1)}/5`, col2X + colW - 56, rightY, { width: 56, align: "right" });
+      .text(`${score.toFixed(1)}/5`, col2X + colW - 36, rightY, { width: 36, align: "right" });
 
-    const barY = rightY + 16;
+    const barY = Math.max(labelBottom, doc.y) + 4;
     doc.save().roundedRect(col2X, barY, barW, barH, 4).fill(colors.pageBg).stroke(colors.border).restore();
     doc.save().roundedRect(col2X, barY, barW * clamp(score / 5, 0, 1), barH, 4).fill(barColor).restore();
 
-    rightY += 34;
+    rightY = barY + barH + 12;
   }
 
-  const bodyBottomY = Math.max(leftY, rightY) + 16;
-  drawDivider(bodyBottomY);
-
   const bottomY = pageH - doc.page.margins.bottom;
-  drawCtaCard(doc, theme, bodyBottomY + 18, bottomY, () => {});
+  drawCtaCard(doc, theme, Math.max(leftY, rightY) + 20, bottomY, () => {}, "Discuss your results");
 
   // Footer is now drawn globally across all pages — see drawGlobalFooters().
 }
@@ -438,6 +397,7 @@ function drawCtaCard(
   cursorY: number,
   bottomY: number,
   onNewPage: () => void,
+  headline = content.cta.headline,
 ): number {
   const { colors } = theme;
   const { cta } = content;
@@ -450,7 +410,7 @@ function drawCtaCard(
   const buttonH = 32;
 
   doc.font("Helvetica-Bold").fontSize(15);
-  const headlineH = doc.heightOfString(cta.headline, { width: innerW });
+  const headlineH = doc.heightOfString(headline, { width: innerW });
 
   doc.font("Helvetica").fontSize(10);
   const bodyH = doc.heightOfString(cta.body, { width: innerW, lineGap: 2 });
@@ -472,7 +432,7 @@ function drawCtaCard(
     .font("Helvetica-Bold")
     .fontSize(15)
     .fillColor(colors.headerText)
-    .text(cta.headline, pageX + ctaPad, y + ctaPad, { width: innerW });
+    .text(headline, pageX + ctaPad, y + ctaPad, { width: innerW });
 
   // Body
   doc
@@ -1091,7 +1051,7 @@ export async function renderPdf(report: ReportRecord): Promise<Buffer> {
     const reportUrl = `${appUrl}/report/${report.token}`;
 
     // Page 1 — Executive snapshot
-    renderPage1ExecutiveSnapshot(doc, report, theme, reportUrl);
+    renderPage1ExecutiveSnapshot(doc, report, theme);
 
     // Page 2 — Insights & recommendations (may overflow to page 3 with 3 focus cards)
     renderPage2InsightsAndRecommendations(doc, report, theme, reportUrl);
