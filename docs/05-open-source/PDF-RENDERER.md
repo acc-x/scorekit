@@ -36,35 +36,35 @@ Both call the same `renderPdf()` function. The PDF a user downloads is identical
 
 ### Page 1 — Executive Snapshot
 
-`renderPage1ExecutiveSnapshot(doc, report, theme, reportUrl)`
+`renderPage1ExecutiveSnapshot(doc, report, theme)`
 
 **Layout (top to bottom):**
 1. **Header bar** — logo (top-left), template name, lead name + company, "Executive snapshot" label
 2. **Hero card** — overall score (large %, left column), band label pill, band headline + intro text (right column)
 3. **Two-column grid:**
-   - Left: "Next steps" — strength/opportunity summary, then all next steps with numbered badge, title, description
+   - Left: "Where to focus" — highest and lowest scores when distinct, plus one practical first step
    - Right: "Readiness by pillar" — colour-coded bar chart for each pillar (label, score, filled bar)
-4. **CTA block** — branded panel, headline, body text, pill-shaped button with hyperlink
+4. **CTA block** — branded panel, headline, body text, and a compact rounded button with hyperlink
 
 **Data sources:**
 - `report.result.percentage` — overall score
 - `report.result.band` — band label (e.g. "Progressing")
 - `report.result.pillarScores` — per-pillar scores
 - `aiReadinessContent.bandIntros[band]` — headline + intro text for the band ⚠️ see note below
-- `aiReadinessContent.nextSteps` — all next steps (HTML parity) ⚠️
+- `aiReadinessContent.recommendations` — first action for the lowest-scoring area ⚠️
 - `aiReadinessContent.pillarLabels` — human-readable pillar names ⚠️
 - `aiReadinessContent.cta` — CTA headline, body, button text ⚠️
 
 ### Page 2+ — Insights & Recommendations
 
-`renderPage2InsightsAndRecommendations(doc, report, theme, reportUrl)`
+`renderPage2InsightsAndRecommendations(doc, report, theme)`
 
 **Layout:**
-1. **Header bar** — "Insights & Recommendations" title + subtitle
+1. **Header bar** — "Insights and recommendations" title, subtitle and wordmark
 2. **Strength card** — highest-scoring pillar, name + score/level chip ("4.0/5 · Strong") + insight text
 3. **Focus area cards** (×3) — the three lowest-scoring pillars, each with:
    - Pillar name + score/level chip ("2.1/5 · Needs focus"), chip aligned with label row
-   - Colour-coded accent stripe (red/primary/emerald matching HTML report)
+   - Score chip dot mapped to the AX score palette
    - Insight title (brief framing sentence)
    - Insight body (2–3 sentence explanation)
    - Recommendation box (headline + action)
@@ -85,9 +85,9 @@ Pagination: focus cards use relative-offset-then-absolute-position pattern to av
 `renderPage3AnswerAppendix(doc, theme, mappedAnswersByPillar, pillarScores)`
 
 **Layout:**
-- Header bar — "Answer Appendix" title + subtitle
-- Compact table-row layout: one card per pillar with colour-coded accent stripe, containing all Q&A rows with thin dividers
-- Scored pillars shown first ("How we calculated your scores"), then context/profile questions ("Your Profile")
+- Header bar — "Answer appendix" title, subtitle and wordmark
+- Compact table-row layout: a header with a score dot for each scored pillar, and Q&A rows with thin dividers
+- Scored pillars shown first ("How we calculated your scores"), then context/profile questions ("Your profile")
 - Automatically adds new pages when content overflows (`ensureSpace()` + `doc.addPage()`)
 - Returns final `cursorY` position so the caller can append the final CTA
 
@@ -95,15 +95,14 @@ Pagination: focus cards use relative-offset-then-absolute-position pattern to av
 
 `renderFinalCta(doc, theme, cursorY)`
 
-Appended after the last answer appendix content — a branded "book a call" panel with headline, body text, and centred pill-shaped button. Ensures the PDF ends with a clear call to action rather than trailing off after raw answers.
+Appended after the last answer appendix content: a branded booking panel with headline, body text and centred button. The closing bar keeps the online report link separate from the booking CTA.
 
 ### Global Footers
 
-`drawGlobalFooters(doc, theme, report, reportUrl)`
+`drawGlobalFooters(doc, theme, reportUrl)`
 
 Drawn on **every page** after all content is rendered (uses pdfkit's `bufferPages` + `switchToPage` API). Each footer includes:
-- Thin divider line
-- Left: "Prepared for [name], [company] · View full report online >" — the link portion is rendered in the brand's primary colour and is a clickable hyperlink to the online report
+- Slim dark bar with the wordmark and underlined "View full report online" link on the left
 - Right: page number ("1 / 6")
 
 **pdfkit footer gotchas** (documented here because they are non-obvious and easy to reintroduce):
@@ -127,15 +126,15 @@ Drawn on **every page** after all content is rendered (uses pdfkit's `bufferPage
 {
   colors: {
     pageBg, headerBg, headerText,
-    primary, secondary, accent,
-    text, mutedText, border,
-    badgeBg, badgeText, surface
+    footerBg, footerLink, accent, accentText, accentTextOnDark,
+    action, actionText, text, mutedText, border, surface,
+    scoreLow, scoreMedium, scoreHigh
   },
   logo: { src }   // file path, .svg replaced with .png
 }
 ```
 
-All three page renderers accept this theme object and use it for every colour value. No inline colour literals appear in the rendering functions — all colours come from the theme.
+All page renderers use this theme for every colour. The AX templates share PDF-specific overrides via `brand.pdfColors`, without changing the web palette in `brand.colors`.
 
 **Logo handling:**
 - The dark PDF header prefers `brand.logo.dark` and falls back to `brand.logo.light` in `content.ts`

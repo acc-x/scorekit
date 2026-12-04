@@ -1,16 +1,15 @@
-import { scoreLevelForPillar } from "@scorekit/core";
-import { buildPdfTheme } from "./theme";
 import PDFDocument from "pdfkit";
 import fs from "node:fs";
 import path from "node:path";
 
-import { mapAnswersToPillars, type Template } from "@scorekit/core";
+import { mapAnswersToPillars, scoreLevelForPillar, type Template } from "@scorekit/core";
 import { sections, getQuestionsForSection } from "@/lib/questions";
 import { getActiveTemplateContent } from "@/lib/active-template";
 import type { ReportRecord } from "@/lib/report-store/types";
+import { buildPdfTheme, type PdfTheme } from "./theme";
 
 // Active template content (server-side; resolved from SCOREKIT_TEMPLATE_ID).
-// Defaults to ai-readiness, so existing AI Readiness PDFs are unchanged.
+// Defaults to ai-readiness.
 const content = getActiveTemplateContent();
 
 /**
@@ -19,14 +18,14 @@ const content = getActiveTemplateContent();
  * Deliberately template-agnostic — they must never contain "readiness" (or any
  * other template-specific noun), so an under-specified template can't leak the
  * wrong wording. The AI Readiness template supplies its own "readiness" wording
- * explicitly via its `pdfLabels`, so its output is unaffected.
+ * explicitly via its `pdfLabels`.
  */
 export const PDF_LABEL_DEFAULTS = {
   heroHeadline: "Your results in context",
   overall: "OVERALL SCORE",
   pillarScores: "Score by area",
   scoredAppendixSubtitle:
-    "Your answers to the scored questions — the inputs used to calculate your scores.",
+    "Your answers to the scored questions used to calculate your scores.",
 } as const;
 
 type PdfRequestBody = {
@@ -40,17 +39,46 @@ export const runtime = "nodejs";
 // Shared helpers (module-level so all page renderers can use them)
 // ---------------------------------------------------------------------------
 
-/**
- * Semantic bar/chip colour — mirrors the HTML report's colour logic.
- * low (≤ 2.2): red-500, medium (≤ 3.6): brand primary, high (> 3.6): emerald-500
- */
-function scoreColor(score: number, primary: string): string {
-  if (score <= 2.2) return "#ef4444";
-  if (score <= 3.6) return primary;
-  return "#10b981";
+const cardRadius = 4.5;
+const sectionContentY = 128;
+
+function scoreColor(score: number, colors: PdfTheme["colors"]): string {
+  const level = scoreLevelForPillar(score);
+  if (level === "low") return colors.scoreLow;
+  if (level === "medium") return colors.scoreMedium;
+  return colors.scoreHigh;
 }
 
+function drawOverline(
+  doc: PDFKit.PDFDocument,
+  colors: PdfTheme["colors"],
+  label: string,
+  x: number,
+  y: number,
+  width: number,
+  { dark = false, align = "left" }: { dark?: boolean; align?: "left" | "right" } = {},
+): number {
+  doc.font("Helvetica-Bold").fontSize(10).fillColor(dark ? colors.accentTextOnDark : colors.accentText)
+    .text(label.toUpperCase(), x, y, { width, align });
+  const ruleX = align === "right" ? x + width - 24 : x;
+  const ruleY = doc.y + 3;
+  doc.save().moveTo(ruleX, ruleY).lineTo(ruleX + 24, ruleY).lineWidth(1.5).stroke(colors.accent).restore();
+  return ruleY + 6;
+}
 
+function drawSectionHeader(doc: PDFKit.PDFDocument, theme: PdfTheme, title: string, subtitle: string) {
+  const { colors } = theme;
+  const x = doc.page.margins.left;
+  const right = doc.page.width - doc.page.margins.right;
+  doc.save().rect(0, 0, doc.page.width, 112).fill(colors.headerBg).restore();
+  const hasLogo = drawReportLogo(doc, theme, right - 102, 44, 17);
+  const titleWidth = right - x - (hasLogo ? 129 : 0);
+
+  doc.font("Helvetica-Bold").fontSize(20).fillColor(colors.headerText)
+    .text(title, x, 44, { width: titleWidth });
+  doc.font("Helvetica").fontSize(10).fillColor(colors.headerText)
+    .text(subtitle, x, doc.y + 6, { width: right - x });
+}
 
 function levelLabel(l: "low" | "medium" | "high"): string {
   if (l === "low") return "Needs focus";
@@ -77,6 +105,8 @@ function buildPseudoTemplate(): Template {
       .flatMap((section) =>
         getQuestionsForSection(section.id).map((q, index) => ({
           ...q,
+          text: q.text.replaceAll(" — ", ": "),
+          options: q.options?.map((option) => ({ ...option, label: option.label.replaceAll(" — ", ": ") })),
           category: "diagnostic",
           questionType: "maturity",
           pillarId: section.id,
@@ -106,41 +136,10 @@ function buildPseudoTemplate(): Template {
 }
 
 // ---------------------------------------------------------------------------
-// Page 1 — Executive Snapshot
+// Shared logo and section header
 // ---------------------------------------------------------------------------
 
-function renderPage1ExecutiveSnapshot(
-  doc: PDFKit.PDFDocument,
-  report: ReportRecord,
-  theme: ReturnType<typeof buildPdfTheme>,
-) {
-  const { colors } = theme;
-  const { pillarLabels, bandIntros, recommendations } = content;
-
-  const pageW = doc.page.width;
-  const pageH = doc.page.height;
-  const pageX = doc.page.margins.left;
-  const contentW = pageW - doc.page.margins.left - doc.page.margins.right;
-
-  const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-
-  const headerH = 150;
-
-  doc.save().rect(0, 0, pageW, pageH).fill(colors.pageBg).restore();
-  doc.save().rect(0, 0, pageW, headerH).fill(colors.headerBg).restore();
-
-  doc
-    .save()
-    .fillColor(colors.primary)
-    .fillOpacity(0.14)
-    .moveTo(pageW - 180, 0)
-    .lineTo(pageW, 0)
-    .lineTo(pageW, 180)
-    .closePath()
-    .fill()
-    .restore();
-
-  let logoRendered = false;
+function drawReportLogo(doc: PDFKit.PDFDocument, theme: PdfTheme, x: number, y: number, height: number): boolean {
   if (theme.logo?.src) {
     const rawSrc = theme.logo.src;
     const rawRelPath = rawSrc.replace(/^\//, "");
@@ -177,35 +176,50 @@ function renderPage1ExecutiveSnapshot(
         const absPath = path.join(baseDir, relPath);
         try {
           if (!fs.existsSync(absPath)) continue;
-          doc.image(absPath, pageX, 28, { height: 22 });
-          logoRendered = true;
-          break;
+          doc.image(absPath, x, y, { fit: [height * 6, height] });
+          return true;
         } catch {
           // ignore logo issues
         }
       }
-      if (logoRendered) break;
     }
 
-    if (!logoRendered) {
-      console.warn(`[pdf] Logo not rendered. src=${rawSrc}`);
-    }
+    console.warn(`[pdf] Logo not rendered. src=${rawSrc}`);
   }
+  return false;
+}
 
+// ---------------------------------------------------------------------------
+// Page 1 — Executive Snapshot
+// ---------------------------------------------------------------------------
+
+function renderPage1ExecutiveSnapshot(
+  doc: PDFKit.PDFDocument,
+  report: ReportRecord,
+  theme: PdfTheme,
+) {
+  const { colors } = theme;
+  const { pillarLabels, bandIntros, recommendations } = content;
+
+  const pageW = doc.page.width;
+  const pageH = doc.page.height;
+  const pageX = doc.page.margins.left;
+  const contentW = pageW - doc.page.margins.left - doc.page.margins.right;
+  const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+  doc.save().rect(0, 0, pageW, pageH).fill(colors.pageBg).restore();
+  doc.save().rect(0, 0, pageW, 150).fill(colors.headerBg).restore();
+  const logoRendered = drawReportLogo(doc, theme, pageX, 28, 22);
   const headerTextX = pageX;
   const headerTextY = logoRendered ? 72 : 34;
 
-  doc
-    .font("Helvetica-Bold")
-    .fontSize(10)
-    .fillColor(colors.headerText)
-    .text("EXECUTIVE SNAPSHOT", headerTextX, 32, { width: contentW, align: "right" });
+  drawOverline(doc, colors, "Executive snapshot", headerTextX, 32, contentW, { dark: true, align: "right" });
 
   doc
     .font("Helvetica-Bold")
     .fontSize(22)
     .fillColor(colors.headerText)
-    .text(content.meta.templateName, headerTextX, headerTextY, { width: contentW });
+    .text(content.meta.reportTitle ?? content.meta.templateName, headerTextX, headerTextY, { width: contentW });
 
   doc
     .font("Helvetica")
@@ -215,6 +229,9 @@ function renderPage1ExecutiveSnapshot(
 
   const heroX = pageX;
   const heroY = Math.max(108, doc.y + 12);
+  if (heroY + 16 > 150) {
+    doc.save().rect(0, 150, pageW, heroY + 16 - 150).fill(colors.headerBg).restore();
+  }
   const heroW = contentW;
 
   const leftW = 142;
@@ -228,7 +245,8 @@ function renderPage1ExecutiveSnapshot(
   const bandHeadline = bandCopy?.headline ?? PDF_LABEL_DEFAULTS.heroHeadline;
   const bandIntroText = bandCopy?.intro ?? "";
 
-  const heroHeadlineY = heroY + 36;
+  doc.font("Helvetica-Bold").fontSize(10);
+  const heroHeadlineY = heroY + 27 + doc.heightOfString("WHAT YOUR SCORE MEANS", { width: rightW });
   doc.font("Helvetica-Bold").fontSize(14);
   const heroHeadlineH = doc.heightOfString(bandHeadline, { width: rightW });
 
@@ -240,7 +258,7 @@ function renderPage1ExecutiveSnapshot(
 
   doc
     .save()
-    .roundedRect(heroX, heroY, heroW, computedHeroH, 14)
+    .roundedRect(heroX, heroY, heroW, computedHeroH, cardRadius)
     .fillAndStroke(colors.surface, colors.border)
     .restore();
 
@@ -262,18 +280,14 @@ function renderPage1ExecutiveSnapshot(
   const pillH = Math.ceil(doc.heightOfString(levelText, { width: pillW - 20 })) + 12;
   const pillY = heroY + 88;
 
-  doc.save().roundedRect(leftX, pillY, pillW, pillH, 11).fill(colors.headerBg).restore();
+  doc.save().roundedRect(leftX, pillY, pillW, pillH, cardRadius).fill(colors.headerBg).restore();
   doc
     .font("Helvetica-Bold")
     .fontSize(10)
     .fillColor(colors.headerText)
     .text(levelText, leftX + 10, pillY + 6, { width: pillW - 20 });
 
-  doc
-    .font("Helvetica-Bold")
-    .fontSize(10)
-    .fillColor(colors.mutedText)
-    .text("WHAT YOUR SCORE MEANS", rightX, heroY + 18, { width: rightW });
+  drawOverline(doc, colors, "What your score means", rightX, heroY + 18, rightW);
 
   doc
     .font("Helvetica-Bold")
@@ -307,8 +321,7 @@ function renderPage1ExecutiveSnapshot(
     doc.font("Helvetica-Bold").fontSize(10).fillColor(colors.mutedText).text(label.toUpperCase(), x, y, { width: colW });
   };
 
-  drawSectionLabel(col1X, gridTopY, "Where to focus");
-  let leftY = doc.y + 12;
+  let leftY = drawOverline(doc, colors, "Where to focus", col1X, gridTopY, colW) + 12;
 
   for (const [label, area] of [["Highest score", strength], ["Lowest score", priority]] as const) {
     if (!area) continue;
@@ -342,8 +355,7 @@ function renderPage1ExecutiveSnapshot(
   }
   leftY = doc.y;
 
-  drawSectionLabel(col2X, gridTopY, content.report?.pdfLabels?.pillarScores ?? PDF_LABEL_DEFAULTS.pillarScores);
-  let rightY = doc.y + 12;
+  let rightY = drawOverline(doc, colors, content.report?.pdfLabels?.pillarScores ?? PDF_LABEL_DEFAULTS.pillarScores, col2X, gridTopY, colW) + 12;
 
   if (!scores.length) {
     doc.font("Helvetica").fontSize(10).fillColor(colors.mutedText)
@@ -355,7 +367,7 @@ function renderPage1ExecutiveSnapshot(
   const barH = 8;
 
   for (const { label, score } of scores) {
-    const barColor = scoreColor(score, colors.primary);
+    const barColor = scoreColor(score, colors);
 
     doc
       .font("Helvetica")
@@ -377,7 +389,7 @@ function renderPage1ExecutiveSnapshot(
   }
 
   const bottomY = pageH - doc.page.margins.bottom;
-  drawCtaCard(doc, theme, Math.max(leftY, rightY) + 20, bottomY, () => {}, "Discuss your results");
+  drawCtaCard(doc, theme, Math.max(leftY, rightY) + 20, bottomY, undefined, "Discuss your results");
 
   // Footer is now drawn globally across all pages — see drawGlobalFooters().
 }
@@ -387,16 +399,16 @@ function renderPage1ExecutiveSnapshot(
 // ---------------------------------------------------------------------------
 
 /**
- * Draws a CTA card: headline + body text, then a centred square-edged button.
+ * Draws a CTA card: headline + body text, then a centred button.
  * Handles pagination — adds a new page if there isn't enough room.
  * Returns the Y position immediately after the card.
  */
 function drawCtaCard(
   doc: PDFKit.PDFDocument,
-  theme: ReturnType<typeof buildPdfTheme>,
+  theme: PdfTheme,
   cursorY: number,
   bottomY: number,
-  onNewPage: () => void,
+  onNewPage?: () => number,
   headline = content.cta.headline,
 ): number {
   const { colors } = theme;
@@ -420,12 +432,11 @@ function drawCtaCard(
   let y = cursorY;
   if (y + ctaH > bottomY) {
     doc.addPage();
-    onNewPage();
-    y = doc.page.margins.top + 20;
+    y = onNewPage?.() ?? doc.page.margins.top + 20;
   }
 
   // Background card
-  doc.save().roundedRect(pageX, y, contentW, ctaH, 14).fill(colors.headerBg).restore();
+  doc.save().roundedRect(pageX, y, contentW, ctaH, cardRadius).fill(colors.headerBg).restore();
 
   // Headline
   doc
@@ -441,15 +452,15 @@ function drawCtaCard(
     .fillColor(colors.headerText)
     .text(cta.body, pageX + ctaPad, y + ctaPad + headlineH + 8, { width: innerW, lineGap: 2 });
 
-  // Centred square-edged button
+  // Centred button
   const buttonX = pageX + Math.floor((contentW - buttonW) / 2);
   const buttonY = y + ctaH - ctaPad - buttonH;
 
-  doc.save().roundedRect(buttonX, buttonY, buttonW, buttonH, 6).fill(colors.primary).restore();
+  doc.save().roundedRect(buttonX, buttonY, buttonW, buttonH, cardRadius).fill(colors.action).restore();
   doc
     .font("Helvetica-Bold")
     .fontSize(11)
-    .fillColor(colors.badgeText)
+    .fillColor(colors.actionText)
     .text(cta.buttonText, buttonX + 12, buttonY + 10, { width: buttonW - 24, align: "center" });
 
   if (cta.url) {
@@ -466,20 +477,17 @@ function drawCtaCard(
 function renderPage2InsightsAndRecommendations(
   doc: PDFKit.PDFDocument,
   report: ReportRecord,
-  theme: ReturnType<typeof buildPdfTheme>,
-  reportUrl: string,
+  theme: PdfTheme,
 ) {
   const { colors } = theme;
-  const { pillarLabels, pillarInsights, recommendations, cta } = content;
+  const { pillarLabels, pillarInsights, recommendations } = content;
 
-  const pageW = doc.page.width;
   const pageH = doc.page.height;
   const pageX = doc.page.margins.left;
-  const contentW = pageW - doc.page.margins.left - doc.page.margins.right;
+  const contentW = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const bottomMarginY = pageH - doc.page.margins.bottom;
 
   const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-  const shorten = (s: string, maxLen: number) => (s.length <= maxLen ? s : `${s.slice(0, maxLen - 1).trimEnd()}…`);
   const pillLabelFor = (pillarId: string) => pillarLabels[pillarId] || pillarId;
 
   const pillarEntries = Object.entries(report.result.pillarScores).map(([pillarId, score]) => ({ pillarId, score }));
@@ -488,34 +496,14 @@ function renderPage2InsightsAndRecommendations(
   const focus = pillarEntries.slice(0, 3);
   const strongest = pillarEntries[pillarEntries.length - 1];
 
-  const drawPageHeader = () => {
-    doc.save().rect(0, 0, pageW, 120).fill(colors.headerBg).restore();
-    doc
-      .save()
-      .fillColor(colors.primary)
-      .fillOpacity(0.14)
-      .moveTo(pageW - 160, 0)
-      .lineTo(pageW, 0)
-      .lineTo(pageW, 160)
-      .closePath()
-      .fill()
-      .restore();
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(20)
-      .fillColor(colors.headerText)
-      .text("Insights & Recommendations", pageX, 44, { width: contentW });
-    doc
-      .font("Helvetica")
-      .fontSize(10)
-      .fillColor(colors.headerText)
-      .text("The most valuable actions to take in the next 30–90 days", pageX, 72, { width: contentW });
-  };
+  const drawPageHeader = () => drawSectionHeader(
+    doc, theme, "Insights and recommendations", "The most valuable actions to take in the next 30–90 days",
+  );
 
   doc.addPage();
   drawPageHeader();
 
-  let cursorY = 140;
+  let cursorY = sectionContentY;
 
   // Strength callout — expanded to include insight text and score chip (HTML parity).
   if (strongest) {
@@ -528,7 +516,7 @@ function renderPage2InsightsAndRecommendations(
     // Score chip (same style as focus cards for visual consistency)
     const strongChipText = `${strongest.score.toFixed(1)}/5 · ${levelLabel(level)}`;
     doc.font("Helvetica-Bold").fontSize(10);
-    const strongChipW = clamp(doc.widthOfString(strongChipText) + 20, 90, 150);
+    const strongChipW = clamp(doc.widthOfString(strongChipText) + 26, 90, 150);
 
     doc.font("Helvetica-Bold").fontSize(14);
     const strongTitleH = doc.heightOfString(pillLabelFor(strongest.pillarId), {
@@ -541,23 +529,14 @@ function renderPage2InsightsAndRecommendations(
       : 0;
 
     // Dynamic height: label + title + optional insight + padding
-    const strengthCardH = Math.ceil(16 + 14 + strongTitleH + 6 + (insightH > 0 ? insightH + 14 : 10));
+    const strengthCardH = Math.ceil(40 + strongTitleH + 6 + insightH + 14);
 
     doc
       .save()
-      .roundedRect(pageX, cursorY, contentW, strengthCardH, 14)
+      .roundedRect(pageX, cursorY, contentW, strengthCardH, cardRadius)
       .fillAndStroke(colors.surface, colors.border)
       .restore();
-    // Accent left stripe (matches HTML's emerald callout styling).
-    doc.save().roundedRect(pageX, cursorY, 8, strengthCardH, 14).fill("#10b981").restore();
-
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(10)
-      .fillColor(colors.mutedText)
-      .text("STRENGTH", innerX, cursorY + 16);
-
-    const strongTitleY = cursorY + 32;
+    const strongTitleY = drawOverline(doc, colors, "Strength", innerX, cursorY + 16, innerW - strongChipW - 12);
     doc
       .font("Helvetica-Bold")
       .fontSize(14)
@@ -572,17 +551,17 @@ function renderPage2InsightsAndRecommendations(
     const strongChipY = cursorY + 14;
     doc
       .save()
-      .strokeOpacity(0.16)
       .lineWidth(1)
       .roundedRect(strongChipX, strongChipY, strongChipW, strongChipH, 999)
-      .fillAndStroke(colors.pageBg, colors.secondary)
+      .fillAndStroke(colors.pageBg, colors.border)
       .restore();
+    doc.save().circle(strongChipX + 9, strongChipY + 11, 2.5).fill(scoreColor(strongest.score, colors)).restore();
     doc
       .font("Helvetica-Bold")
       .fontSize(9)
       .fillColor(colors.mutedText)
-      .text(strongChipText, strongChipX + 10, strongChipY + 6, {
-        width: strongChipW - 20,
+      .text(strongChipText, strongChipX + 16, strongChipY + 6, {
+        width: strongChipW - 22,
         align: "center",
       });
 
@@ -618,11 +597,11 @@ function renderPage2InsightsAndRecommendations(
 
     const chipText = `${p.score.toFixed(1)}/5 · ${levelLabel(level)}`;
     doc.font("Helvetica-Bold").fontSize(10);
-    const chipW = clamp(doc.widthOfString(chipText) + 20, 90, 150);
+    const chipW = clamp(doc.widthOfString(chipText) + 26, 90, 150);
 
     // --- Step 1: Measure text heights (position-independent) ---
     doc.font("Helvetica-Bold").fontSize(14);
-    const titleH = doc.heightOfString(titleText, { width: innerW - (chipW + 12) });
+    const titleH = doc.heightOfString(titleText, { width: innerW - (chipW + 12), lineGap: 2 });
 
     doc.font("Helvetica").fontSize(10);
     const insightTitleH = doc.heightOfString(insightTitleText, { width: innerW });
@@ -630,20 +609,28 @@ function renderPage2InsightsAndRecommendations(
     doc.font("Helvetica").fontSize(10);
     const insightBodyH = doc.heightOfString(insightBodyText, { width: innerW, lineGap: 2 });
 
+    const recWidth = innerW - 24;
+    const recHeadline = rec?.headline ?? "Recommendation";
+    const recAction = rec?.action ?? "";
+    doc.font("Helvetica-Bold").fontSize(10);
+    const recHeadlineH = doc.heightOfString(recHeadline, { width: recWidth });
+    doc.font("Helvetica").fontSize(10);
+    const recActionH = doc.heightOfString(recAction, { width: recWidth });
+    const recH = Math.ceil(16 + recHeadlineH + 2 + recActionH);
+
     // --- Step 2: Compute RELATIVE offsets from card top ---
-    // No progress bar — the score chip + accent stripe already communicate level.
     const relLabel = 16;
-    const relTitle = relLabel + 16;
+    const relTitle = 40;
     const relInsightTitle = relTitle + titleH + 6;
     const relInsightBody = relInsightTitle + insightTitleH + 6;
     const relRec = relInsightBody + insightBodyH + 12;
-    const cardH = Math.ceil(relRec + 40);
+    const cardH = Math.ceil(relRec + recH + 12);
 
     // --- Step 3: Pagination check (may reset cursorY) ---
     if (cursorY + cardH > bottomMarginY - 8) {
       doc.addPage();
       drawPageHeader();
-      cursorY = 140;
+      cursorY = sectionContentY;
     }
 
     // --- Step 4: Compute ABSOLUTE positions from FINAL cursorY ---
@@ -653,12 +640,8 @@ function renderPage2InsightsAndRecommendations(
     const yInsightBody = cursorY + relInsightBody;
     const yRec = cursorY + relRec;
 
-    const accentColor = scoreColor(p.score, colors.primary);
-
-    doc.save().roundedRect(pageX, cursorY, contentW, cardH, 14).fillAndStroke(colors.surface, colors.border).restore();
-    doc.save().roundedRect(pageX, cursorY, 8, cardH, 14).fill(accentColor).restore();
-
-    doc.font("Helvetica-Bold").fontSize(10).fillColor(colors.mutedText).text("FOCUS AREA", innerX, yLabel);
+    doc.save().roundedRect(pageX, cursorY, contentW, cardH, cardRadius).fillAndStroke(colors.surface, colors.border).restore();
+    drawOverline(doc, colors, "Focus area", innerX, yLabel, innerW - chipW - 12);
 
     doc
       .font("Helvetica-Bold")
@@ -671,16 +654,16 @@ function renderPage2InsightsAndRecommendations(
     const chipY = yLabel - 2; // Align with the label row, not the title
     doc
       .save()
-      .strokeOpacity(0.16)
       .lineWidth(1)
       .roundedRect(chipX, chipY, chipW, chipH, 999)
-      .fillAndStroke(colors.pageBg, colors.secondary)
+      .fillAndStroke(colors.pageBg, colors.border)
       .restore();
+    doc.save().circle(chipX + 9, chipY + 11, 2.5).fill(scoreColor(p.score, colors)).restore();
     doc
       .font("Helvetica-Bold")
       .fontSize(9)
       .fillColor(colors.mutedText)
-      .text(chipText, chipX + 10, chipY + 6, { width: chipW - 20, align: "center" });
+      .text(chipText, chipX + 16, chipY + 6, { width: chipW - 22, align: "center" });
 
     doc
       .font("Helvetica")
@@ -696,27 +679,29 @@ function renderPage2InsightsAndRecommendations(
 
     doc
       .save()
-      .strokeOpacity(0.12)
       .lineWidth(1)
-      .roundedRect(innerX, yRec, innerW, 30, 10)
-      .fillAndStroke(colors.pageBg, colors.secondary)
+      .roundedRect(innerX, yRec, innerW, recH, cardRadius)
+      .fillAndStroke(colors.pageBg, colors.border)
       .restore();
     doc
       .font("Helvetica-Bold")
       .fontSize(10)
       .fillColor(colors.text)
-      .text(rec?.headline ?? "Recommendation", innerX + 12, yRec + 9, { width: innerW - 24 });
+      .text(recHeadline, innerX + 12, yRec + 8, { width: recWidth });
     doc
       .font("Helvetica")
       .fontSize(10)
       .fillColor(colors.mutedText)
-      .text(rec?.action ?? "", innerX + 12, yRec + 20, { width: innerW - 24 });
+      .text(recAction, innerX + 12, yRec + 10 + recHeadlineH, { width: recWidth });
 
     cursorY += cardH + 18;
   }
 
   // CTA — shared design via drawCtaCard
-  drawCtaCard(doc, theme, cursorY, bottomMarginY, () => { drawPageHeader(); });
+  drawCtaCard(doc, theme, cursorY, bottomMarginY, () => {
+    drawPageHeader();
+    return sectionContentY;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -729,56 +714,29 @@ function renderPage2InsightsAndRecommendations(
  */
 function renderPage3AnswerAppendix(
   doc: PDFKit.PDFDocument,
-  theme: ReturnType<typeof buildPdfTheme>,
+  theme: PdfTheme,
   mappedAnswersByPillar: ReturnType<typeof mapAnswersToPillars>,
   pillarScores?: Record<string, number>,
-): number {
+): number | undefined {
   const { colors } = theme;
   const { pillarLabels } = content;
 
   if (Object.keys(mappedAnswersByPillar).length === 0) {
-    return 140;
+    return;
   }
 
-  const pageW = doc.page.width;
   const pageH = doc.page.height;
   const pageX = doc.page.margins.left;
-  const contentW = pageW - doc.page.margins.left - doc.page.margins.right;
+  const contentW = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const bottomY = pageH - doc.page.margins.bottom;
 
-  const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-
-  const drawHeader = (subtitle: string) => {
-    doc.save().rect(0, 0, pageW, 120).fill(colors.headerBg).restore();
-    doc
-      .save()
-      .fillColor(colors.primary)
-      .fillOpacity(0.14)
-      .moveTo(pageW - 160, 0)
-      .lineTo(pageW, 0)
-      .lineTo(pageW, 160)
-      .closePath()
-      .fill()
-      .restore();
-
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(20)
-      .fillColor(colors.headerText)
-      .text("Answer Appendix", pageX, 44, { width: contentW });
-
-    doc
-      .font("Helvetica")
-      .fontSize(10)
-      .fillColor(colors.headerText)
-      .text(subtitle, pageX, 72, { width: contentW });
-  };
+  const drawHeader = (subtitle: string) => drawSectionHeader(doc, theme, "Answer appendix", subtitle);
 
   const ensureSpace = (neededHeight: number, cursorY: number, sectionSubtitle: string) => {
     if (cursorY + neededHeight <= bottomY - 12) return cursorY;
     doc.addPage();
     drawHeader(sectionSubtitle);
-    return 140;
+    return sectionContentY;
   };
 
   // Split pillars into scored (diagnostic) and unscored (context/profile) groups.
@@ -795,25 +753,23 @@ function renderPage3AnswerAppendix(
       const pillarTitle = pillarLabels[pillar.pillarId] || pillar.pillarName;
       const score = isScored ? pillarScores?.[pillar.pillarId] : undefined;
       const scoreText = typeof score === "number" ? `${score.toFixed(1)} / 5` : undefined;
-      const accentColor = isScored && typeof score === "number" ? scoreColor(score, colors.primary) : colors.accent;
 
       // --- Pillar header bar ---
       y = ensureSpace(40, y, sectionSubtitle);
       const headerH = 32;
       doc
         .save()
-        .roundedRect(pageX, y, contentW, headerH, 8)
+        .roundedRect(pageX, y, contentW, headerH, cardRadius)
         .fill(colors.surface)
         .restore();
-      doc.save().rect(pageX, y, 6, headerH).fill(accentColor).restore();
-
       doc
         .font("Helvetica-Bold")
         .fontSize(10)
         .fillColor(colors.text)
         .text(pillarTitle, pageX + 16, y + 10, { width: contentW - 120 });
 
-      if (scoreText) {
+      if (scoreText && typeof score === "number") {
+        doc.save().circle(pageX + contentW - 53, y + 15, 2.5).fill(scoreColor(score, colors)).restore();
         doc
           .font("Helvetica")
           .fontSize(9)
@@ -881,45 +837,31 @@ function renderPage3AnswerAppendix(
     doc.addPage();
     drawHeader(scoredSubtitle);
 
-    let y = 140;
+    let y = sectionContentY;
 
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(11)
-      .fillColor(colors.text)
-      .text("How we calculated your scores", pageX, y);
-    doc
-      .font("Helvetica")
-      .fontSize(9)
-      .fillColor(colors.mutedText)
-      .text(scoredSubtitle, pageX, y + 14, { width: contentW });
-    y += 34;
+    y = drawOverline(doc, colors, "How we calculated your scores", pageX, y, contentW) + 12;
 
     y = renderPillarGroup(scoredPillars, true, scoredSubtitle, y);
 
     // --- Context/Profile section ---
     if (contextPillars.length > 0) {
       const profileSubtitle = "The context you provided during the assessment.";
+      const profileStartPage = doc.page;
 
       if (y + 120 > bottomY) {
         doc.addPage();
         drawHeader(profileSubtitle);
-        y = 140;
+        y = sectionContentY;
       } else {
         y += 10;
       }
 
-      doc
-        .font("Helvetica-Bold")
-        .fontSize(11)
-        .fillColor(colors.text)
-        .text("Your Profile", pageX, y);
-      doc
-        .font("Helvetica")
-        .fontSize(9)
-        .fillColor(colors.mutedText)
-        .text(profileSubtitle, pageX, y + 14, { width: contentW });
-      y += 34;
+      y = drawOverline(doc, colors, "Your profile", pageX, y, contentW) + 12;
+      if (doc.page === profileStartPage) {
+        doc.font("Helvetica").fontSize(9).fillColor(colors.mutedText)
+          .text(profileSubtitle, pageX, y - 6, { width: contentW });
+        y = doc.y + 8;
+      }
 
       y = renderPillarGroup(contextPillars, false, profileSubtitle, y);
     }
@@ -929,7 +871,7 @@ function renderPage3AnswerAppendix(
     const subtitle = "Your answers, grouped by pillar.";
     doc.addPage();
     drawHeader(subtitle);
-    return renderPillarGroup(allPillars, false, subtitle, 140);
+    return renderPillarGroup(allPillars, false, subtitle, sectionContentY);
   }
 }
 
@@ -943,12 +885,12 @@ function renderPage3AnswerAppendix(
  */
 function renderFinalCta(
   doc: PDFKit.PDFDocument,
-  theme: ReturnType<typeof buildPdfTheme>,
+  theme: PdfTheme,
   cursorY: number,
 ) {
   const pageH = doc.page.height;
   const bottomY = pageH - doc.page.margins.bottom;
-  drawCtaCard(doc, theme, cursorY + 10, bottomY, () => {});
+  drawCtaCard(doc, theme, cursorY + 10, bottomY);
 }
 
 /**
@@ -958,12 +900,14 @@ function renderFinalCta(
  */
 function drawGlobalFooters(
   doc: PDFKit.PDFDocument,
-  theme: ReturnType<typeof buildPdfTheme>,
-  report: ReportRecord,
+  theme: PdfTheme,
   reportUrl: string,
 ) {
   const { colors } = theme;
   const totalPages = doc.bufferedPageRange().count;
+  const footerLink = "View full report online";
+  doc.font("Helvetica").fontSize(7.5);
+  const linkWidth = doc.widthOfString(footerLink);
 
   for (let i = 0; i < totalPages; i++) {
     doc.switchToPage(i);
@@ -979,49 +923,25 @@ function drawGlobalFooters(
     // restore it. This keeps footer rendering completely independent of content.
     const savedBottomMargin = doc.page.margins.bottom;
     doc.page.margins.bottom = 0;
-    const footerY = pageH - 30;
-
-    // Thin divider line above the footer
-    doc
-      .save()
-      .moveTo(pageX, footerY - 4)
-      .lineTo(pageX + contentW, footerY - 4)
-      .lineWidth(0.5)
-      .strokeOpacity(0.3)
-      .stroke(colors.border)
-      .restore();
-
-    // Left side: two-part footer — prefix in muted grey, link in primary colour.
-    // Rendered as two separate .text() calls at explicit x positions to avoid
-    // `continued` (spawns overflow pages) and `widthOfString` (returns NaN)
-    // after switchToPage(). Positions are estimated from font metrics at 7.5pt.
-    // IMPORTANT: All text calls use lineBreak: false to prevent pdfkit from
-    // creating overflow pages when drawing on buffered pages via switchToPage().
-    const footerPrefix = `Prepared for ${report.lead.name}, ${report.lead.company}  ·  `;
-    const footerLink = "View full report online  >";
-    // At Helvetica 7.5pt, average char width ≈ 3.6pt. Estimate prefix width:
-    const estPrefixW = footerPrefix.length * 3.6;
-    const estLinkW = footerLink.length * 3.6;
+    const footerY = pageH - 22;
+    doc.save().rect(0, pageH - 36, pageW, 36).fill(colors.footerBg).restore();
+    const hasLogo = drawReportLogo(doc, theme, pageX, footerY - 2, 12);
+    const linkX = pageX + (hasLogo ? 88 : 0);
     doc
       .font("Helvetica")
       .fontSize(7.5)
-      .fillColor(colors.mutedText)
-      .text(footerPrefix, pageX, footerY, { lineBreak: false });
-    doc
-      .font("Helvetica")
-      .fontSize(7.5)
-      .fillColor(colors.primary)
-      .text(footerLink, pageX + estPrefixW, footerY, { lineBreak: false });
-
-    // Clickable hyperlink overlay covering the "View full report online ↗" text
-    doc.link(pageX + estPrefixW, footerY - 2, estLinkW + 10, 14, reportUrl);
+      .fillColor(colors.footerLink)
+      .text(footerLink, linkX, footerY, { lineBreak: false });
+    doc.save().moveTo(linkX, footerY + 9).lineTo(linkX + linkWidth, footerY + 9)
+      .lineWidth(0.5).stroke(colors.footerLink).restore();
+    doc.link(linkX, footerY - 2, linkWidth, 14, reportUrl);
 
     // Right side: page number
     const pageLabel = `${i + 1} / ${totalPages}`;
     doc
       .font("Helvetica")
       .fontSize(7.5)
-      .fillColor(colors.mutedText)
+      .fillColor(colors.headerText)
       .text(pageLabel, pageX + contentW - 50, footerY, {
         width: 50,
         align: "right",
@@ -1054,7 +974,7 @@ export async function renderPdf(report: ReportRecord): Promise<Buffer> {
     renderPage1ExecutiveSnapshot(doc, report, theme);
 
     // Page 2 — Insights & recommendations (may overflow to page 3 with 3 focus cards)
-    renderPage2InsightsAndRecommendations(doc, report, theme, reportUrl);
+    renderPage2InsightsAndRecommendations(doc, report, theme);
 
     // Answer appendix — scored Q&A then context/profile, with automatic pagination
     const pseudoTemplate: Template = buildPseudoTemplate();
@@ -1065,11 +985,11 @@ export async function renderPdf(report: ReportRecord): Promise<Buffer> {
 
     // Final CTA — compelling "book a call" prompt at the end of the document.
     // Ensures the PDF doesn't trail off after raw answers with no call to action.
-    renderFinalCta(doc, theme, finalY);
+    if (finalY !== undefined) renderFinalCta(doc, theme, finalY);
 
     // Global footers — report URL link + page numbers on every page.
     // Must be called after all content pages are created (uses page switching).
-    drawGlobalFooters(doc, theme, report, reportUrl);
+    drawGlobalFooters(doc, theme, reportUrl);
 
     doc.end();
   });

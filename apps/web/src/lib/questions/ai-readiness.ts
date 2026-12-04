@@ -8,7 +8,7 @@ import type { Question, Section } from "./types";
 export const sections: Section[] = [
   {
     id: "context-start",
-    name: "About Your Business",
+    name: "About your business",
     description: "A few quick questions to personalise your report.",
     type: "context",
     questionIds: ["ctx-role", "ctx-employees", "ctx-industry", "ctx-trigger"],
@@ -50,7 +50,7 @@ export const sections: Section[] = [
   },
   {
     id: "context-end",
-    name: "Your Goals",
+    name: "Your goals",
     description: "Help us understand what success looks like for you.",
     type: "context",
     questionIds: ["ctx-pain", "ctx-aspiration"],

@@ -81,9 +81,9 @@ describe("Executive snapshot", () => {
       "Level: Progressing",
       "WHAT YOUR SCORE MEANS",
       "HIGHEST SCORE",
-      "Leadership & Vision · 4.0/5",
+      "Leadership & vision · 4.0/5",
       "LOWEST SCORE",
-      "Data & Infrastructure · 1.8/5",
+      "Data & infrastructure · 1.8/5",
       "Map your top 5 data sources and who can access them",
       "Discuss your results",
       aiReadinessContent.cta.buttonText,
@@ -93,11 +93,34 @@ describe("Executive snapshot", () => {
 
   it("does not invent a unique priority when lowest scores tie or show zero for unscored areas", async () => {
     const snapshot = await renderSnapshot({ leadership: 2, data: 2, people: 3 });
-    expect(snapshot.text).toContain("People & Skills · 3.0/5");
+    expect(snapshot.text).toContain("People & skills · 3.0/5");
     expect(snapshot.text).toContain("There’s no single lowest score. Use the recommendations on the next page to choose a place to start.");
     expect(snapshot.text).not.toContain("LOWEST SCORE");
     expect(snapshot.text).not.toContain("A PRACTICAL FIRST STEP");
-    expect(snapshot.text).not.toContain("Process & Operations");
+    expect(snapshot.text).not.toContain("Process & operations");
     expect(snapshot.text).not.toContain("0.0/5");
   });
+});
+
+it("adds one linked closing bar and page number to every buffered page", async () => {
+  const text = vi.spyOn(PDFDocument.prototype, "text");
+  const link = vi.spyOn(PDFDocument.prototype, "link");
+  const addPage = vi.spyOn(PDFDocument.prototype, "addPage");
+
+  try {
+    await renderPdf(reportFixture);
+    const pageCount = addPage.mock.calls.length;
+    const reportLinks = link.mock.calls.filter(([, , , , url]) =>
+      typeof url === "string" && url.endsWith(`/report/${reportFixture.token}`),
+    );
+    expect(pageCount).toBeGreaterThan(2);
+    expect(reportLinks).toHaveLength(pageCount);
+    expect(reportLinks.every(([, , width]) => typeof width === "number" && Number.isFinite(width) && width > 0)).toBe(true);
+    expect(text.mock.calls.filter(([value]) => value === "View full report online")).toHaveLength(pageCount);
+    expect(text.mock.calls.map(([value]) => value)).toContain(`${pageCount} / ${pageCount}`);
+  } finally {
+    text.mockRestore();
+    link.mockRestore();
+    addPage.mockRestore();
+  }
 });

@@ -11,14 +11,14 @@ describe("PDF label defaults", () => {
   });
 });
 
-describe("ai-readiness PDF wording is preserved explicitly (byte-for-byte invariant)", () => {
+describe("ai-readiness PDF wording", () => {
   const labels = aiReadinessContent.report?.pdfLabels;
 
   it("declares its own 'readiness' labels rather than relying on the defaults", () => {
     expect(labels?.overall).toBe("OVERALL READINESS");
     expect(labels?.pillarScores).toBe("Readiness by pillar");
     expect(labels?.scoredAppendixSubtitle).toBe(
-      "Your answers to the scored questions — the inputs used to calculate your readiness scores.",
+      "Your answers to the scored questions we used to calculate your readiness scores.",
     );
   });
 });
