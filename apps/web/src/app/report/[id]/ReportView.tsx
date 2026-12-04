@@ -285,10 +285,10 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
                     {pillar.answers.map((answer) => (
                       <div
                         key={answer.questionId}
-                        className="flex flex-col gap-0.5 sm:grid sm:grid-cols-[1fr_auto] sm:items-baseline sm:gap-x-6 px-4 py-2.5 border-b border-gray-50 last:border-b-0"
+                        className="flex flex-col gap-0.5 sm:grid sm:grid-cols-2 sm:items-baseline sm:gap-x-6 px-4 py-2.5 border-b border-gray-50 last:border-b-0"
                       >
                         <dt className="text-xs text-gray-400 leading-snug">{answer.questionText}</dt>
-                        <dd className="text-sm font-semibold text-gray-800 sm:text-right">{answer.displayAnswer}</dd>
+                        <dd className="text-sm font-semibold text-gray-800 wrap-break-word sm:text-right">{answer.displayAnswer}</dd>
                       </div>
                     ))}
                   </dl>
@@ -322,10 +322,10 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
                       {pillar.answers.map((answer) => (
                         <div
                           key={answer.questionId}
-                          className="flex flex-col gap-0.5 sm:grid sm:grid-cols-[1fr_auto] sm:items-baseline sm:gap-x-6 px-4 py-2.5 border-b border-gray-50 last:border-b-0"
+                          className="flex flex-col gap-0.5 sm:grid sm:grid-cols-2 sm:items-baseline sm:gap-x-6 px-4 py-2.5 border-b border-gray-50 last:border-b-0"
                         >
                           <dt className="text-xs text-gray-400 leading-snug">{answer.questionText}</dt>
-                          <dd className="text-sm font-semibold text-gray-800 sm:text-right">{answer.displayAnswer}</dd>
+                          <dd className="text-sm font-semibold text-gray-800 wrap-break-word sm:text-right">{answer.displayAnswer}</dd>
                         </div>
                       ))}
                     </dl>

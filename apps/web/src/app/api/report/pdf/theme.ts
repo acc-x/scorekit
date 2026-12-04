@@ -5,15 +5,20 @@ export type PdfTheme = {
     pageBg: string;
     headerBg: string;
     headerText: string;
-    primary: string;
-    secondary: string;
+    footerBg: string;
+    footerLink: string;
     accent: string;
+    accentText: string;
+    accentTextOnDark: string;
+    action: string;
+    actionText: string;
     text: string;
     mutedText: string;
     border: string;
-    badgeBg: string;
-    badgeText: string;
     surface: string;
+    scoreLow: string;
+    scoreMedium: string;
+    scoreHigh: string;
   };
   logo?: {
     src?: string;
@@ -39,23 +44,31 @@ const defaultColors = {
 export function buildPdfTheme(): PdfTheme {
   const brand = getActiveTemplateContent().brand;
   const colors = brand?.colors ?? defaultColors;
+  const headerBg = colors.secondary ?? colors.primary;
+  const headerText = "#e5e7eb";
   const rawLogoSrc = brand?.logo?.dark ?? brand?.logo?.light;
   const logoSrc = rawLogoSrc?.replace(/\.svg$/i, ".png");
 
   return {
     colors: {
       pageBg: colors.background,
-      headerBg: colors.secondary ?? colors.primary,
-      headerText: "#e5e7eb",
-      primary: colors.primary,
-      secondary: colors.secondary ?? colors.primary,
+      headerBg,
+      headerText,
+      footerBg: headerBg,
+      footerLink: headerText,
       accent: colors.accent ?? colors.primary,
+      accentText: colors.text,
+      accentTextOnDark: headerText,
+      action: colors.primary,
+      actionText: "#ffffff",
       text: colors.text,
       mutedText: colors.mutedText,
       border: "#e5e7eb",
-      badgeBg: colors.secondary ?? colors.primary,
-      badgeText: "#f9fafb",
       surface: colors.surface,
+      scoreLow: "#ef4444",
+      scoreMedium: colors.primary,
+      scoreHigh: "#10b981",
+      ...brand?.pdfColors,
     },
     logo: {
       src: logoSrc,

@@ -6,6 +6,9 @@
  */
 
 import type { Band } from "../../types";
+import { axPdfColors } from "../ax-pdf-colors";
+
+export type PdfColorOverrides = Partial<Record<keyof typeof axPdfColors, string>>;
 
 export type ScoreLevel = "low" | "medium" | "high";
 
@@ -54,6 +57,7 @@ export interface TemplateContent {
       light?: string;
       dark?: string;
     };
+    pdfColors?: PdfColorOverrides;
     colors: {
       primary: string;
       primaryHover?: string;
@@ -89,6 +93,8 @@ export interface TemplateContent {
     headline: string;
     subheadline: string;
     ctaText: string;
+    valuePropsIntro?: string;
+    closingHeadline?: string;
     /** e.g. "10 minutes" — shown below the CTA button */
     timeEstimate?: string;
     /** Feature cards shown in the "What you'll discover" section */
@@ -156,7 +162,7 @@ export const aiReadinessContent: TemplateContent = {
     pageTitle: "AI Readiness Assessment | Accelerator X",
     description:
       "A leadership self-assessment of your organisation’s AI readiness across leadership, data, people, processes and culture.",
-    reportTitle: "AI Readiness Report",
+    reportTitle: "AI readiness report",
   },
 
   brand: {
@@ -180,6 +186,7 @@ export const aiReadinessContent: TemplateContent = {
       // Raster export of ax-design-system/assets/logos/AcceleratorX-white.svg.
       dark: "/logos/accelerator-x-on-dark.png",
     },
+    pdfColors: axPdfColors,
     // Favicon: square icon used in browser tabs, bookmarks, and PWA home-screen.
     // Source: accelerator-x-website/assets/icons/AX-icon.png
     faviconPath: "/favicons/accelerator-x.png",
@@ -235,35 +242,33 @@ export const aiReadinessContent: TemplateContent = {
 
   report: {
     sectionHeadings: {
-      pillarScores: "Your Readiness by Pillar",
-      keyInsights: "Key Insights",
-      nextSteps: "Your Next Steps",
+      pillarScores: "Your readiness by pillar",
+      keyInsights: "Key insights",
+      nextSteps: "Your next steps",
       howWeScore: "How we calculated your scores",
     },
-    // Explicit "readiness" wording for the PDF. The renderer's fallback defaults
-    // are template-agnostic ("OVERALL SCORE" etc.), so this template states its
-    // own nouns rather than relying on them — keeping its PDF output unchanged.
+    // Use readiness-specific wording instead of the generic PDF labels.
     pdfLabels: {
       overall: "OVERALL READINESS",
       pillarScores: "Readiness by pillar",
       scoredAppendixSubtitle:
-        "Your answers to the scored questions — the inputs used to calculate your readiness scores.",
+        "Your answers to the scored questions we used to calculate your readiness scores.",
     },
   },
 
   bandIntros: {
     Starting: {
-      headline: "You're at the starting line — and that's a great place to be",
+      headline: "You're at the starting line, and that's a great place to be",
       intro:
         "Your answers suggest early foundations for AI adoption. Use the lower-scoring areas to choose a manageable first step. This is a leader’s self-report about the organisation, not an independently validated audit of employee capability.",
     },
     Emerging: {
-      headline: "You've taken the first steps — now it's time to build momentum",
+      headline: "You've taken the first steps. Now it’s time to build momentum",
       intro:
         "Your answers suggest some AI activity, with opportunities to connect experimentation to a clearer strategy. This is a leader’s self-report about the organisation, not an independently validated audit of employee capability.",
     },
     Progressing: {
-      headline: "You're making real progress — let's accelerate it",
+      headline: "You're making real progress. Here’s how to build on it",
       intro:
         "Your answers suggest established foundations, with opportunities to make adoption more consistent across the firm. This is a leader’s self-report about the organisation, not an independently validated audit of employee capability.",
     },
@@ -275,11 +280,11 @@ export const aiReadinessContent: TemplateContent = {
   },
 
   pillarLabels: {
-    leadership: "Leadership & Vision",
-    data: "Data & Infrastructure",
-    people: "People & Skills",
-    process: "Process & Operations",
-    culture: "Culture & Experimentation",
+    leadership: "Leadership & vision",
+    data: "Data & infrastructure",
+    people: "People & skills",
+    process: "Process & operations",
+    culture: "Culture & experimentation",
   },
 
   pillarInsights: {
@@ -287,7 +292,7 @@ export const aiReadinessContent: TemplateContent = {
       low: {
         title: "Leadership alignment is your biggest unlock",
         insight:
-          "Without clear executive sponsorship and a documented AI strategy, teams struggle to prioritise and invest. The most successful AI transformations start with leadership alignment — not technology selection. Consider scheduling a leadership workshop to establish shared vision and accountability.",
+          "Without clear executive sponsorship and a documented AI strategy, teams struggle to prioritise and invest. The most successful AI transformations start with leadership alignment, not technology selection. Consider scheduling a leadership workshop to establish shared vision and accountability.",
       },
       medium: {
         title: "Leadership is engaged, but strategy needs sharpening",
@@ -309,7 +314,7 @@ export const aiReadinessContent: TemplateContent = {
       medium: {
         title: "Data is accessible but not yet AI-ready",
         insight:
-          "You have some data infrastructure in place, but gaps in quality, integration, or governance may slow AI adoption. Focus on your highest-value datasets first — ensure they're clean, documented, and accessible to the teams who need them.",
+          "You have some data infrastructure in place, but gaps in quality, integration, or governance may slow AI adoption. Focus on your highest-value datasets first. Make sure they're clean, documented, and accessible to the teams who need them.",
       },
       high: {
         title: "Data infrastructure is a competitive advantage",
@@ -321,7 +326,7 @@ export const aiReadinessContent: TemplateContent = {
       low: {
         title: "Skills gap is holding you back",
         insight:
-          "Your team lacks the AI literacy needed to identify opportunities, evaluate tools, or work effectively with AI systems. This isn't about hiring data scientists — it's about ensuring everyone understands enough to contribute. Start with foundational AI training for key roles.",
+          "Your team lacks the AI literacy needed to identify opportunities, evaluate tools, or work effectively with AI systems. This isn't about hiring data scientists. It’s about ensuring everyone understands enough to contribute. Start with foundational AI training for key roles.",
       },
       medium: {
         title: "Pockets of expertise exist, but skills are uneven",
@@ -365,7 +370,7 @@ export const aiReadinessContent: TemplateContent = {
       high: {
         title: "Culture of experimentation is a strength",
         insight:
-          "Your organisation embraces change and learns quickly from experiments. This cultural readiness is often the hardest thing to build — protect it, celebrate it, and use it as a foundation for ambitious AI initiatives.",
+          "Your organisation embraces change and learns quickly from experiments. This cultural readiness is often the hardest thing to build. Protect it, celebrate it, and use it as a foundation for ambitious AI initiatives.",
       },
     },
   },
@@ -387,7 +392,7 @@ export const aiReadinessContent: TemplateContent = {
       headline: "Start a weekly AI Lab",
       action: "Block 45 minutes every Friday for hands-on AI experimentation",
       detail:
-        "No agenda, no pressure — just protected time to build capability.",
+        "No agenda or pressure, just protected time to build capability.",
     },
     process: {
       headline: "Pick one workflow to AI-enhance",
@@ -398,7 +403,7 @@ export const aiReadinessContent: TemplateContent = {
     culture: {
       headline: "Make experimentation safe",
       action:
-        "Run a 'failed experiments' retrospective — celebrate what you learned",
+        "Run a 'failed experiments' retrospective to celebrate what you learned",
       detail: "Psychological safety is the prerequisite for innovation.",
     },
   },
@@ -424,7 +429,7 @@ export const aiReadinessContent: TemplateContent = {
   cta: {
     headline: "Ready to accelerate your AI journey?",
     body: "Book a free 45-minute strategy session. We'll review your results together and map out your first 90 days.",
-    buttonText: "Book Your Free Strategy Session",
+    buttonText: "Book your free strategy session",
     url: "https://calendar.app.google/JsmYqtkKvuLacvhs8",
   },
 

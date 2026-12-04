@@ -16,25 +16,27 @@
 
 // Reuse the canonical TemplateContent type (type-only import — no runtime cycle).
 import type { TemplateContent } from "../ai-readiness/content";
+import { axPdfColors } from "../ax-pdf-colors";
 
 export const aiCapabilityContent: TemplateContent = {
   meta: {
     templateId: "ai-capability",
     templateName: "AI Capability Assessment",
     version: "1.1.0",
-    pageTitle: "AI Capability Assessment | Accelerator-X",
+    pageTitle: "AI Capability Assessment | Accelerator X",
     description:
       "Benchmark your individual AI capability across six dimensions — from foundations to building for others — and get clear, prioritised next steps.",
-    reportTitle: "AI Capability Report",
+    reportTitle: "AI capability report",
   },
 
   brand: {
-    name: "Accelerator-X",
+    name: "Accelerator X",
     logoPath: "/logos/accelerator-x.png",
     logo: {
       light: "/logos/accelerator-x.png",
       dark: "/logos/accelerator-x-on-dark.png",
     },
+    pdfColors: axPdfColors,
     faviconPath: "/favicons/accelerator-x.png",
     ogImageUrl: "https://accelerator-x.ai/assets/images/og-image-1200.png",
     colors: {
@@ -62,6 +64,8 @@ export const aiCapabilityContent: TemplateContent = {
       "A 5-minute benchmark across six dimensions of practical AI capability. See where you stand today and exactly what to develop next.",
     ctaText: "Start the Assessment",
     timeEstimate: "5–10 minutes",
+    valuePropsIntro: "See what you do well and where to improve across six dimensions of practical AI capability.",
+    closingHeadline: "Ready to discover your AI capability?",
     valueProps: [
       {
         title: "Your capability profile",
@@ -70,7 +74,7 @@ export const aiCapabilityContent: TemplateContent = {
       },
       {
         title: "Honest, specific insight",
-        body: "Understand what your strongest dimension is really doing for you — and which gap is holding the rest back.",
+        body: "Understand how your strongest skill helps you and which gap is holding you back.",
         accent: "purple",
       },
       {
@@ -80,7 +84,7 @@ export const aiCapabilityContent: TemplateContent = {
       },
     ],
     trustLine:
-      "Used in Accelerator-X AI transformation programmes to benchmark individual capability and track growth.",
+      "Used in Accelerator X AI transformation programmes to benchmark individual capability and track growth.",
   },
 
   report: {
@@ -94,7 +98,7 @@ export const aiCapabilityContent: TemplateContent = {
       overall: "OVERALL CAPABILITY",
       pillarScores: "Capability by dimension",
       scoredAppendixSubtitle:
-        "Your answers to the scored questions — the inputs used to calculate your capability scores.",
+        "Your answers to the scored questions we used to calculate your capability scores.",
     },
   },
 
@@ -111,29 +115,29 @@ export const aiCapabilityContent: TemplateContent = {
 
   bandIntros: {
     "Getting Started": {
-      headline: "You're at the start — and you now know where to aim",
+      headline: "You're at the start, and you now know where to aim",
       intro:
-        "AI is still largely unfamiliar territory, and that's a perfectly normal place to begin. What separates people who progress quickly from those who stall is knowing where to focus first. This report shows you the few habits that will move you furthest, fastest — without needing to learn everything at once.",
+        "AI is still largely unfamiliar territory, and that's a perfectly normal place to begin. What separates people who progress quickly from those who stall is knowing where to focus first. This report shows you the few habits that will move you furthest, fastest without needing to learn everything at once.",
     },
     Exploring: {
-      headline: "You're experimenting — now it's time to build instincts",
+      headline: "You're experimenting. Now it’s time to build instincts",
       intro:
         "You've started using AI and you're developing a feel for it, but your approach is still hit and miss. That's the exploring stage: enough awareness to know AI can help, not yet enough method to get reliable results. This report points you towards the techniques and judgement that turn experimentation into dependable practice.",
     },
     Applying: {
-      headline: "You're getting reliable results — let's make them repeatable",
+      headline: "You're getting reliable results. Now make them repeatable",
       intro:
         "You use AI competently on familiar tasks and understand enough to avoid the obvious traps. The next step is consistency under less familiar conditions: a clearer toolkit, sharper judgement about when to trust output, and the start of building things others can use. This report shows you where that next level lies.",
     },
     Integrating: {
-      headline: "AI is part of how you work — now multiply it",
+      headline: "AI is part of how you work. Now build on it",
       intro:
-        "You've embedded AI into your day-to-day work and you handle new situations with method, not guesswork. The highest-leverage move from here is shifting from personal productivity to multiplying capability around you — building, documenting, and teaching. This report highlights where to direct that next.",
+        "You've embedded AI into your day-to-day work and you handle new situations with method, not guesswork. The highest-leverage move from here is shifting from personal productivity to multiplying capability around you by building, documenting and teaching. This report highlights where to direct that next.",
     },
     Leading: {
-      headline: "You're operating at the leading edge — keep shaping the practice",
+      headline: "You're operating at the leading edge. Keep shaping the practice",
       intro:
-        "You design systems and practices that lift the capability of others, not just yourself. That's rare. Leadership here isn't a finish line — the field moves fast. This report flags where to extend your advantage and which dimensions, if any, lag behind your strongest.",
+        "You design systems and practices that lift the capability of others, not just yourself. That's rare. Leadership here isn't a finish line. The field moves fast. This report flags where to extend your advantage and which dimensions, if any, lag behind your strongest.",
     },
   },
 
@@ -151,15 +155,15 @@ export const aiCapabilityContent: TemplateContent = {
       low: {
         title: "Build a working model of how AI actually works",
         insight:
-          "Right now AI can feel like a reliable oracle — which makes its failures surprising and hard to predict. The single biggest unlock is understanding that these tools predict plausible patterns, not facts. That one shift explains why they sound confident while being wrong, and it informs every other dimension. Start by learning what hallucination is and why it happens.",
+          "Right now AI can feel like a reliable oracle, which makes its failures surprising and hard to predict. The single biggest unlock is understanding that these tools predict plausible patterns, not facts. That one shift explains why they sound confident while being wrong, and it informs every other dimension. Start by learning what hallucination is and why it happens.",
       },
       medium: {
-        title: "You know AI errs — now learn why",
+        title: "You know AI errs. Now learn why",
         insight:
           "You're aware AI makes mistakes, but the mechanism is still fuzzy, which makes it hard to predict when it will struggle. Closing that gap lets you set realistic expectations before you start a task rather than discovering limits the hard way. Focus on the specific conditions that make AI more or less reliable.",
       },
       high: {
-        title: "Strong mental model — put it to work for others",
+        title: "Put your strong mental model to work for others",
         insight:
           "You understand the mechanics well enough to anticipate failure modes and calibrate accordingly. The next step is teaching: being able to explain the same concept several ways for different audiences is what turns personal understanding into organisational capability.",
       },
@@ -171,12 +175,12 @@ export const aiCapabilityContent: TemplateContent = {
           "When the first response isn't right, the instinct to accept it or give up leaves most of AI's value on the table. The highest-return habit you can build is iterating: reframe the task, add context, break it into steps. Reliable results come from method, not from finding the perfect first prompt.",
       },
       medium: {
-        title: "You get good results — make them systematic",
+        title: "You get good results. Make them systematic",
         insight:
-          "You reframe and add context to get what you need on familiar tasks, but the approach is still improvised, so novel tasks are brittle. Building an explicit toolkit — role, examples, constraints, decomposition — is what lets you handle unfamiliar work with the same consistency.",
+          "You reframe and add context to get what you need on familiar tasks, but the approach is still improvised, so novel tasks are brittle. Building an explicit toolkit (role, examples, constraints and decomposition) is what lets you handle unfamiliar work with the same consistency.",
       },
       high: {
-        title: "Craft is a strength — codify and share it",
+        title: "Craft is a strength. Codify and share it",
         insight:
           "You apply prompting techniques systematically and can diagnose why a poor output went wrong. Capture that as reusable frameworks others can apply, and you turn an individual skill into something your whole team benefits from.",
       },
@@ -185,17 +189,17 @@ export const aiCapabilityContent: TemplateContent = {
       low: {
         title: "Treat AI output as a first draft, never a final one",
         insight:
-          "Confident, fluent output is easy to send without scrutiny — and that's exactly where AI causes reputational damage. The habit to build is verification proportional to the stakes: read carefully, check factual claims, and never put your name to something you haven't checked. Start by assuming any cited source or statistic could be fabricated.",
+          "Confident, fluent output is easy to send without scrutiny, and that's exactly where AI causes reputational damage. The habit to build is verification proportional to the stakes: read carefully, check factual claims, and never put your name to something you haven't checked. Start by assuming any cited source or statistic could be fabricated.",
       },
       medium: {
-        title: "You catch the obvious — now catch the subtle",
+        title: "You catch obvious errors. Now catch the subtle ones",
         insight:
-          "You read outputs and fix clear errors, but subtler issues slip through: fabricated citations, plausible-but-wrong statistics, AI-tell phrasing. The step up is verifying claims to source and checking that a real source actually says what's claimed — not just that it exists.",
+          "You read outputs and fix clear errors, but subtler issues slip through: fabricated citations, plausible-but-wrong statistics, AI-tell phrasing. The step up is verifying claims to source and checking that a real source actually says what's claimed, not just that it exists.",
       },
       high: {
-        title: "Sharp judgement — make it a repeatable standard",
+        title: "Make your sharp judgement a repeatable standard",
         insight:
-          "You verify rigorously and calibrate effort to the stakes. Turning that into an explicit framework — what to check, by task type and risk — lets others apply your standard rather than relying on your instinct each time.",
+          "You verify rigorously and calibrate effort to the stakes. Turning that into an explicit framework for what to check by task type and risk lets others apply your standard rather than relying on your instinct each time.",
       },
     },
     "workflow-integration": {
@@ -205,12 +209,12 @@ export const aiCapabilityContent: TemplateContent = {
           "Using AI when it occurs to you captures a fraction of the available gain. The shift that matters is applying it to recurring work: pick your most time-consuming repeated task and redesign even one step of it around AI. Embedded use, not occasional use, is where real time savings come from.",
       },
       medium: {
-        title: "AI helps — now redesign the work around it",
+        title: "AI helps. Now redesign the work around it",
         insight:
-          "AI assists with parts of your recurring tasks, but you haven't yet rethought the workflow itself. The next level is handing the heavy lifting to AI and focusing your time on direction, judgement, and the edge cases — the point where colleagues start asking how you work.",
+          "AI assists with parts of your recurring tasks, but you haven't yet rethought the workflow itself. The next level is handing the heavy lifting to AI and focusing your time on direction, judgement, and the edge cases. That’s when colleagues start asking how you work.",
       },
       high: {
-        title: "Deeply integrated — watch for over-automation",
+        title: "AI is deeply integrated. Watch for over-automation",
         insight:
           "AI is woven through how you operate and you can describe the architecture of your augmented workflow. The risk at this level shifts to automating things that don't recur often enough to justify it. Direct your leverage at what genuinely repeats, and teach others to design their own.",
       },
@@ -222,12 +226,12 @@ export const aiCapabilityContent: TemplateContent = {
           "Pasting in whatever gets a good result is the single most common way capable people create real risk without realising it. Before anything else, learn the line between enterprise-approved and consumer AI environments, and treat client or confidential data with care. This protects you and everyone you work with.",
       },
       medium: {
-        title: "Caution is good — replace gut feeling with guidelines",
+        title: "Replace gut feeling with guidelines",
         insight:
-          "You sense some things shouldn't go into AI, but decisions are inconsistent because they rest on instinct. Knowing your organisation's data-handling rules — what categories are permitted and which aren't — turns vague caution into consistent, defensible judgement.",
+          "You sense some things shouldn't go into AI, but decisions are inconsistent because they rest on instinct. Knowing your organisation's data-handling rules (which categories are permitted and which aren’t) turns vague caution into consistent, defensible judgement.",
       },
       high: {
-        title: "Principled practice — extend it to others",
+        title: "Extend your responsible practices to others",
         insight:
           "You operate from principles, not just rules, and consider lower-risk ways to get the same result. The leading move is shaping how others handle data: being able to explain why the policies exist, not only what they say, so the standard scales beyond you.",
       },
@@ -236,17 +240,17 @@ export const aiCapabilityContent: TemplateContent = {
       low: {
         title: "The highest-leverage shift: build for others, not just yourself",
         insight:
-          "Personal productivity gains stay with you. The biggest multiplier available is creating something others can use — a documented prompt, a simple automation, a reusable template. You don't need to be technical to start; you need to package one thing you do well so a colleague can use it without you.",
+          "Personal productivity gains stay with you. The biggest multiplier available is creating something others can use, such as a documented prompt, a simple automation, a reusable template. You don't need to be technical to start; you need to package one thing you do well so a colleague can use it without you.",
       },
       medium: {
-        title: "You've built for yourself — now make it reliable for others",
+        title: "You've built for yourself. Now make it reliable for others",
         insight:
-          "You've experimented with automations or templates, mostly for personal use. The step up is building something others can depend on without you explaining it each time — which means documenting it and thinking about what happens when it breaks.",
+          "You've experimented with automations or templates, mostly for personal use. The step up is building something others can depend on without you explaining it each time. That means documenting it and thinking about what happens when it breaks.",
       },
       high: {
-        title: "You multiply capability — design it to last",
+        title: "You multiply capability. Now design it to last",
         insight:
-          "You regularly build tools others rely on. The leading edge is maintainable, scalable systems — error handling, documentation, an explicit plan for how they evolve — and teaching others to build, not just to use. This is the rarest and highest-value capability of all.",
+          "You regularly build tools others rely on. The leading edge is maintainable, scalable systems with error handling, documentation and a plan for how they evolve, and teaching others to build, not just to use. This is the rarest and highest-value capability of all.",
       },
     },
   },
@@ -256,7 +260,7 @@ export const aiCapabilityContent: TemplateContent = {
       headline: "Learn why AI sounds confident when it's wrong",
       action: "Spend 30 minutes this week understanding how hallucination works",
       detail:
-        "A working model of prediction-not-facts informs every other dimension — it's the highest-return half hour you can spend.",
+        "A working model of prediction-not-facts informs every other dimension. It’s the highest-return half hour you can spend.",
     },
     "practical-craft": {
       headline: "Build an iteration habit",
@@ -274,13 +278,13 @@ export const aiCapabilityContent: TemplateContent = {
       headline: "Redesign one recurring task around AI",
       action: "Choose your most time-consuming repeated task and hand at least one step of it to AI",
       detail:
-        "Embedded use on recurring work is where genuine time savings come from — far more than occasional ad-hoc use.",
+        "Embedded use on recurring work is where genuine time savings come from, far more than occasional ad-hoc use.",
     },
     "responsible-use": {
       headline: "Get clear on your data boundaries",
       action: "Find and read your organisation's AI data-handling guidelines this week",
       detail:
-        "Know which categories of data are permitted in a prompt and which aren't — and when to use a private vs. shared environment.",
+        "Know which categories of data are permitted in a prompt and which aren’t, and when to use a private vs. shared environment.",
     },
     "building-scaling": {
       headline: "Package one thing for someone else to use",
@@ -310,8 +314,8 @@ export const aiCapabilityContent: TemplateContent = {
 
   cta: {
     headline: "Want to accelerate your AI capability?",
-    body: "Accelerator-X runs AI transformation programmes that take individuals and teams from where they are to leading practice. Book a conversation to find out how.",
-    buttonText: "Book a Conversation",
+    body: "Accelerator X helps individuals and teams build their AI skills. Book a conversation to discuss your results and decide what to practise next.",
+    buttonText: "Book a conversation",
     url: "https://calendar.app.google/JsmYqtkKvuLacvhs8",
   },
 
