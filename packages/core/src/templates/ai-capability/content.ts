@@ -33,7 +33,7 @@ export const aiCapabilityContent: TemplateContent = {
     logoPath: "/logos/accelerator-x.png",
     logo: {
       light: "/logos/accelerator-x.png",
-      dark: "/logos/accelerator-x.png",
+      dark: "/logos/accelerator-x-on-dark.png",
     },
     faviconPath: "/favicons/accelerator-x.png",
     ogImageUrl: "https://accelerator-x.ai/assets/images/og-image-1200.png",

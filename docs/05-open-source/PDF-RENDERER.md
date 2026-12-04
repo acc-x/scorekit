@@ -138,11 +138,11 @@ Drawn on **every page** after all content is rendered (uses pdfkit's `bufferPage
 All three page renderers accept this theme object and use it for every colour value. No inline colour literals appear in the rendering functions — all colours come from the theme.
 
 **Logo handling:**
-- Configured via `brand.logo.light` (or `.dark` as fallback) in `content.ts`
+- The dark PDF header prefers `brand.logo.dark` and falls back to `brand.logo.light` in `content.ts`
 - SVG paths are automatically replaced with `.png` — pdfkit cannot render SVG
 - The renderer searches multiple candidate paths (`public/`, `apps/web/public/`, etc.) to handle both local dev and Vercel deployment layouts
 - If a PNG logo is not found, the logo is silently omitted (a warning is logged, rendering continues)
-- **Required action for new templates:** convert your logo to PNG and place it at the path specified in `brand.logo.light` under `apps/web/public/`
+- **Required action for new templates:** provide a PNG suitable for the dark header at the configured logo path under `apps/web/public/`
 
 ---
 
@@ -192,7 +192,7 @@ For the PDF to render correctly with your template, your `content.ts` must inclu
 | Field | Used by | Notes |
 |-------|---------|-------|
 | `brand.colors` | Theme (all pages) | See `PdfTheme` type — needs primary, secondary, accent, text, mutedText, background, surface |
-| `brand.logo.light` | Theme (header logo) | Must resolve to a `.png` file under `apps/web/public/` |
+| `brand.logo.dark` (or `.light` fallback) | Theme (header logo) | Must resolve to a `.png` file under `apps/web/public/` |
 | `meta.templateName` | Page 1 header | Displayed as the report title |
 | `pillarLabels` | All pages | `{ [pillarId]: "Human Name" }` |
 | `bandIntros` | Page 1 hero | `{ [bandLabel]: { headline, intro } }` — one entry per band |
@@ -236,7 +236,7 @@ The test fixture is at `apps/web/test-fixtures/report.json` — a complete `Repo
 **Always regenerate and review the PDF after any change to:**
 - `route.ts` or `theme.ts` (layout/rendering code)
 - `content.ts` fields that the PDF reads (see table above)
-- Logo files (must be `.png`, correct path in `brand.logo.light`)
+- Logo files (must resolve to `.png` at the configured path)
 
 ---
 
