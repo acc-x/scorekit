@@ -94,7 +94,7 @@ export default function Home() {
               className="text-center mb-12 max-w-2xl mx-auto"
               style={{ color: "var(--color-text-on-light-secondary)" }}
             >
-              Our assessment evaluates your organisation across key dimensions to give you a complete picture.
+              {landing.valuePropsIntro ?? "Our assessment evaluates your organisation across key dimensions to give you a complete picture."}
             </p>
 
             <div className="grid md:grid-cols-3 gap-6">
@@ -132,7 +132,7 @@ export default function Home() {
             className="text-display text-2xl md:text-3xl mb-4"
             style={{ color: "var(--color-text-on-light)" }}
           >
-            Ready to discover your AI readiness?
+            {landing.closingHeadline ?? "Ready to discover your AI readiness?"}
           </h2>
           {trustLine && (
             <p className="mb-8" style={{ color: "var(--color-text-on-light-secondary)" }}>

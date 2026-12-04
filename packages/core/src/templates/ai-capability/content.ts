@@ -23,7 +23,7 @@ export const aiCapabilityContent: TemplateContent = {
     templateId: "ai-capability",
     templateName: "AI Capability Assessment",
     version: "1.1.0",
-    pageTitle: "AI Capability Assessment | Accelerator-X",
+    pageTitle: "AI Capability Assessment | Accelerator X",
     description:
       "Benchmark your individual AI capability across six dimensions — from foundations to building for others — and get clear, prioritised next steps.",
     reportTitle: "AI capability report",
@@ -64,6 +64,8 @@ export const aiCapabilityContent: TemplateContent = {
       "A 5-minute benchmark across six dimensions of practical AI capability. See where you stand today and exactly what to develop next.",
     ctaText: "Start the Assessment",
     timeEstimate: "5–10 minutes",
+    valuePropsIntro: "See what you do well and where to improve across six dimensions of practical AI capability.",
+    closingHeadline: "Ready to discover your AI capability?",
     valueProps: [
       {
         title: "Your capability profile",
@@ -72,7 +74,7 @@ export const aiCapabilityContent: TemplateContent = {
       },
       {
         title: "Honest, specific insight",
-        body: "Understand what your strongest dimension is really doing for you — and which gap is holding the rest back.",
+        body: "Understand how your strongest skill helps you and which gap is holding you back.",
         accent: "purple",
       },
       {
@@ -82,7 +84,7 @@ export const aiCapabilityContent: TemplateContent = {
       },
     ],
     trustLine:
-      "Used in Accelerator-X AI transformation programmes to benchmark individual capability and track growth.",
+      "Used in Accelerator X AI transformation programmes to benchmark individual capability and track growth.",
   },
 
   report: {

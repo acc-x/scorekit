@@ -93,6 +93,8 @@ export interface TemplateContent {
     headline: string;
     subheadline: string;
     ctaText: string;
+    valuePropsIntro?: string;
+    closingHeadline?: string;
     /** e.g. "10 minutes" — shown below the CTA button */
     timeEstimate?: string;
     /** Feature cards shown in the "What you'll discover" section */
