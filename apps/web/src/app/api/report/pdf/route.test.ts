@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import PDFDocument from "pdfkit";
+import { aiReadinessContent } from "@scorekit/core";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ReportRecord } from "@/lib/report-store/types";
 
-import { POST } from "./route";
+import reportFixture from "../../../../../test-fixtures/report.json";
+import { POST, renderPdf } from "./route";
 
 describe("POST /api/report/pdf", () => {
   it("returns a PDF", async () => {
@@ -45,5 +48,56 @@ describe("POST /api/report/pdf", () => {
     const bytes = new Uint8Array(await res.arrayBuffer());
     const header = String.fromCharCode(...bytes.slice(0, 4));
     expect(header).toBe("%PDF");
+  });
+});
+
+async function renderSnapshot(pillarScores: Record<string, number>) {
+  const text = vi.spyOn(PDFDocument.prototype, "text");
+  const link = vi.spyOn(PDFDocument.prototype, "link");
+  const addPage = vi.spyOn(PDFDocument.prototype, "addPage");
+
+  try {
+    await renderPdf({
+      ...reportFixture,
+      result: { ...reportFixture.result, pillarScores },
+    });
+    const secondPage = addPage.mock.invocationCallOrder[1];
+    return {
+      text: text.mock.calls.filter((_, i) => text.mock.invocationCallOrder[i] < secondPage).map(([value]) => value),
+      links: link.mock.calls.filter((_, i) => link.mock.invocationCallOrder[i] < secondPage).map(([, , , , url]) => url),
+    };
+  } finally {
+    text.mockRestore();
+    link.mockRestore();
+    addPage.mockRestore();
+  }
+}
+
+describe("Executive snapshot", () => {
+  it("puts the score, ranked areas, first action and booking link on page one", async () => {
+    const snapshot = await renderSnapshot(reportFixture.result.pillarScores);
+    expect(snapshot.text).toEqual(expect.arrayContaining([
+      "54%",
+      "Level: Progressing",
+      "WHAT YOUR SCORE MEANS",
+      "HIGHEST SCORE",
+      "Leadership & Vision · 4.0/5",
+      "LOWEST SCORE",
+      "Data & Infrastructure · 1.8/5",
+      "Map your top 5 data sources and who can access them",
+      "Discuss your results",
+      aiReadinessContent.cta.buttonText,
+    ]));
+    expect(snapshot.links).toContain(aiReadinessContent.cta.url);
+  });
+
+  it("does not invent a unique priority when lowest scores tie or show zero for unscored areas", async () => {
+    const snapshot = await renderSnapshot({ leadership: 2, data: 2, people: 3 });
+    expect(snapshot.text).toContain("People & Skills · 3.0/5");
+    expect(snapshot.text).toContain("There’s no single lowest score. Use the recommendations on the next page to choose a place to start.");
+    expect(snapshot.text).not.toContain("LOWEST SCORE");
+    expect(snapshot.text).not.toContain("A PRACTICAL FIRST STEP");
+    expect(snapshot.text).not.toContain("Process & Operations");
+    expect(snapshot.text).not.toContain("0.0/5");
   });
 });
