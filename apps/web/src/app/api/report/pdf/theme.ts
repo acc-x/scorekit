@@ -39,7 +39,7 @@ const defaultColors = {
 export function buildPdfTheme(): PdfTheme {
   const brand = getActiveTemplateContent().brand;
   const colors = brand?.colors ?? defaultColors;
-  const rawLogoSrc = brand?.logo?.light ?? brand?.logo?.dark;
+  const rawLogoSrc = brand?.logo?.dark ?? brand?.logo?.light;
   const logoSrc = rawLogoSrc?.replace(/\.svg$/i, ".png");
 
   return {

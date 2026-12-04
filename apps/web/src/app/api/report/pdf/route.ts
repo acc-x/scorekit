@@ -193,7 +193,7 @@ function renderPage1ExecutiveSnapshot(
   }
 
   const headerTextX = pageX;
-  const headerTextY = logoRendered ? 58 : 34;
+  const headerTextY = logoRendered ? 72 : 34;
 
   doc
     .font("Helvetica-Bold")

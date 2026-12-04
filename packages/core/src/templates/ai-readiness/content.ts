@@ -171,13 +171,14 @@ export const aiReadinessContent: TemplateContent = {
     //   3. Register in apps/web/src/lib/active-template.ts
     //   4. Deploy with SCOREKIT_TEMPLATE_ID=ai-readiness-solutions
     name: "Accelerator X",
-    // Web logo: PNG (works in both <img> and pdfkit — no conversion needed)
+    // Web logo for the white site header.
     // Source: accelerator-x-website/assets/icons/AX-wordmark-and-logo.png
     // To replace with SVG later: add .svg file, update logoPath, run pnpm convert-logos
     logoPath: "/logos/accelerator-x.png",
     logo: {
       light: "/logos/accelerator-x.png",
-      dark: "/logos/accelerator-x.png",
+      // Raster export of ax-design-system/assets/logos/AcceleratorX-white.svg.
+      dark: "/logos/accelerator-x-on-dark.png",
     },
     // Favicon: square icon used in browser tabs, bookmarks, and PWA home-screen.
     // Source: accelerator-x-website/assets/icons/AX-icon.png
