@@ -19,6 +19,7 @@ export default function QuizPage() {
   const [answers, setAnswers] = useState<Record<string, number | string | string[]>>({});
   const [completedSections, setCompletedSections] = useState<Set<string>>(new Set());
   const bodyRef = useRef<HTMLDivElement>(null);
+  const quizStartCapturedRef = useRef(false);
 
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
@@ -43,8 +44,10 @@ export default function QuizPage() {
   }));
 
   const handleIntroComplete = () => {
-    if (currentStep.sectionIndex === 0) {
-      captureQuizStarted(ACTIVE_TEMPLATE_ID);
+    if (currentStep.sectionIndex === 0 && !quizStartCapturedRef.current) {
+      if (captureQuizStarted(ACTIVE_TEMPLATE_ID)) {
+        quizStartCapturedRef.current = true;
+      }
     }
     // Move from intro to first question of this section
     setCurrentStep({ type: "question", sectionIndex: currentStep.sectionIndex, questionIndex: 0 });

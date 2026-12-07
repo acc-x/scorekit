@@ -23,8 +23,8 @@ Analytics is initialised lazily when the first quiz funnel event is captured. If
 
 | Event | When it fires | Custom properties |
 |---|---|---|
-| `quiz_started` | The respondent continues from the first quiz intro into the first question. Fires once per attempt in the browser tab. | `template_id`, attribution properties below |
-| `quiz_completed` | A submitted assessment has successfully been accepted by `/api/report/create` at the email gate. This means submitted, not merely reaching the end of the questionnaire. It does not depend on webhook or email delivery succeeding. | `template_id`, attribution properties below |
+| `quiz_started` | The respondent continues from the first quiz intro into the first question. Fires once per mounted quiz attempt; a reload or remount is a new attempt because answers are not persisted. | `template_id`, `quiz_attempt_id`, attribution properties below |
+| `quiz_completed` | A submitted assessment has successfully been accepted by `/api/report/create` at the email gate. This means submitted, not merely reaching the end of the questionnaire. It does not depend on webhook or email delivery succeeding. Fires once per `quiz_attempt_id`. | `template_id`, `quiz_attempt_id` when a start is known, attribution properties below |
 
 ## Attribution
 

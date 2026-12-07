@@ -42,12 +42,15 @@ describe('new quiz submission scope', () => {
   it.each(['questionnaire', 'development test data'])('creates a new reference after identical %s completion', async (path) => {
     render(gate); await submitGate();
     const first = JSON.parse(fetchMock.mock.calls[0][1].body);
-    cleanup(); push.mockClear();
+    cleanup(); push.mockClear(); posthogMock.capture.mockClear();
     if (path === 'development test data') vi.stubEnv('NODE_ENV', 'development');
     render(<QuizPage />);
     if (path === 'questionnaire') {
       fireEvent.click(screen.getByRole('button', { name: 'Continue →' }));
       expect(posthogMock.capture).toHaveBeenCalledWith('quiz_started', expect.objectContaining({ template_id: 'ai-readiness' }));
+      fireEvent.click(screen.getByRole('button', { name: '← Back' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue →' }));
+      expect(posthogMock.capture).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByRole('button', { name: 'Synthetic answer' }));
       fireEvent.click(screen.getByRole('button', { name: 'Next →' }));
     } else {

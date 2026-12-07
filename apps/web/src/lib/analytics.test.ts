@@ -22,7 +22,7 @@ describe("quiz analytics", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("captures quiz start once per attempt with UTM and direct-referrer attribution", () => {
+  it("captures quiz start with an attempt ID, UTM and direct-referrer attribution", () => {
     window.history.replaceState(
       {},
       "",
@@ -30,11 +30,11 @@ describe("quiz analytics", () => {
     );
 
     expect(captureQuizStarted("ai-readiness")).toBe(true);
-    expect(captureQuizStarted("ai-readiness")).toBe(false);
 
     expect(posthogMock.capture).toHaveBeenCalledTimes(1);
     expect(posthogMock.capture).toHaveBeenCalledWith(QUIZ_STARTED_EVENT, {
       template_id: "ai-readiness",
+      quiz_attempt_id: expect.any(String),
       utm_source: "linkedin",
       utm_medium: "social",
       utm_campaign: "capability_launch",
@@ -42,6 +42,17 @@ describe("quiz analytics", () => {
       utm_term: "ai",
       referrer_source: "direct",
     });
+  });
+
+  it("treats a restarted quiz as a new attempt", () => {
+    captureQuizStarted("ai-readiness");
+    const firstAttemptId = posthogMock.capture.mock.calls[0][1].quiz_attempt_id;
+
+    captureQuizStarted("ai-readiness");
+    const secondAttemptId = posthogMock.capture.mock.calls[1][1].quiz_attempt_id;
+
+    expect(posthogMock.capture).toHaveBeenCalledTimes(2);
+    expect(secondAttemptId).not.toBe(firstAttemptId);
   });
 
   it("keeps first-touch UTM attribution after navigating into the quiz", () => {
@@ -77,9 +88,10 @@ describe("quiz analytics", () => {
     );
   });
 
-  it("captures quiz completion with attribution and allows a later attempt to start again", () => {
+  it("captures completion once with the same attempt ID and attribution", () => {
     window.history.replaceState({}, "", "/?utm_source=website&utm_medium=referral");
     captureQuizStarted("ai-readiness");
+    const quizAttemptId = posthogMock.capture.mock.calls[0][1].quiz_attempt_id;
     posthogMock.capture.mockClear();
 
     expect(captureQuizCompleted("ai-readiness")).toBe(true);
@@ -87,12 +99,30 @@ describe("quiz analytics", () => {
       QUIZ_COMPLETED_EVENT,
       expect.objectContaining({
         template_id: "ai-readiness",
+        quiz_attempt_id: quizAttemptId,
         utm_source: "website",
         utm_medium: "referral",
       })
     );
 
-    expect(captureQuizStarted("ai-readiness")).toBe(true);
+    expect(captureQuizCompleted("ai-readiness")).toBe(false);
+    expect(posthogMock.capture).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows a later attempt to complete with a new attempt ID", () => {
+    captureQuizStarted("ai-readiness");
+    const firstAttemptId = posthogMock.capture.mock.calls[0][1].quiz_attempt_id;
+    captureQuizCompleted("ai-readiness");
+
+    captureQuizStarted("ai-readiness");
+    const secondAttemptId = posthogMock.capture.mock.calls[2][1].quiz_attempt_id;
+    expect(captureQuizCompleted("ai-readiness")).toBe(true);
+
+    expect(secondAttemptId).not.toBe(firstAttemptId);
+    expect(posthogMock.capture).toHaveBeenLastCalledWith(
+      QUIZ_COMPLETED_EVENT,
+      expect.objectContaining({ quiz_attempt_id: secondAttemptId })
+    );
   });
 
   it("does not capture without a configured public project key", () => {
