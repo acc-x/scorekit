@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureAttribution } from "./attribution";
 import {
   captureQuizCompleted,
@@ -20,6 +20,10 @@ describe("quiz analytics", () => {
     sessionStorage.clear();
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_KEY", "phc_test");
     window.history.replaceState({}, "", "/");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("captures quiz start with an attempt ID, UTM and direct-referrer attribution", () => {
@@ -86,6 +90,20 @@ describe("quiz analytics", () => {
         utm_campaign: "weekly_dispatch",
       })
     );
+  });
+
+  it("keeps explicit direct attribution after a same-app reload", () => {
+    const referrerSpy = vi.spyOn(document, "referrer", "get").mockReturnValue("");
+    captureAttribution();
+
+    referrerSpy.mockReturnValue("http://127.0.0.1:3000/email");
+    captureAttribution();
+    captureQuizStarted("ai-readiness");
+
+    const properties = posthogMock.capture.mock.calls[0][1];
+    expect(properties.referrer_source).toBe("direct");
+    expect(properties.referrer_url).toBeUndefined();
+    expect(properties.referring_domain).toBeUndefined();
   });
 
   it("captures completion once with the same attempt ID and attribution", () => {

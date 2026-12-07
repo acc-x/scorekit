@@ -60,10 +60,10 @@ export function captureAttribution(): AttributionProperties {
     if (value && !attribution[parameter]) attribution[parameter] = value;
   }
 
-  // Keep the first actual referrer for the tab. In an SPA navigation
-  // document.referrer still describes the original external entry; later
-  // same-app referrers would be less useful for campaign attribution.
-  if (!attribution.referrer_url) {
+  // Keep the first attribution state for the tab, including an explicit
+  // direct visit. A later same-app reload can otherwise masquerade as the
+  // original source when document.referrer points back at the quiz itself.
+  if (!attribution.referrer_source) {
     Object.assign(attribution, currentReferrerAttribution());
   }
 
