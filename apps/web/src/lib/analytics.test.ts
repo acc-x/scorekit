@@ -60,6 +60,23 @@ describe("quiz analytics", () => {
     );
   });
 
+  it("does not overwrite first-touch UTM attribution with a later campaign", () => {
+    window.history.replaceState({}, "", "/?utm_source=newsletter&utm_campaign=weekly_dispatch");
+    captureAttribution();
+
+    window.history.replaceState({}, "", "/?utm_source=linkedin&utm_campaign=capability_launch");
+    captureAttribution();
+    captureQuizStarted("ai-readiness");
+
+    expect(posthogMock.capture).toHaveBeenCalledWith(
+      QUIZ_STARTED_EVENT,
+      expect.objectContaining({
+        utm_source: "newsletter",
+        utm_campaign: "weekly_dispatch",
+      })
+    );
+  });
+
   it("captures quiz completion with attribution and allows a later attempt to start again", () => {
     window.history.replaceState({}, "", "/?utm_source=website&utm_medium=referral");
     captureQuizStarted("ai-readiness");

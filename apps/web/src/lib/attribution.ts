@@ -57,7 +57,7 @@ export function captureAttribution(): AttributionProperties {
 
   for (const parameter of UTM_PARAMETERS) {
     const value = params.get(parameter);
-    if (value) attribution[parameter] = value;
+    if (value && !attribution[parameter]) attribution[parameter] = value;
   }
 
   // Keep the first actual referrer for the tab. In an SPA navigation
