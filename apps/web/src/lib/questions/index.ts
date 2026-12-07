@@ -25,7 +25,7 @@ const QUESTION_SETS: Record<string, QuestionSet> = {
   "ai-capability": { sections: aiCapability.sections, questions: aiCapability.questions },
 };
 
-const ACTIVE_TEMPLATE_ID =
+export const ACTIVE_TEMPLATE_ID =
   process.env.NEXT_PUBLIC_SCOREKIT_TEMPLATE_ID ?? DEFAULT_TEMPLATE_ID;
 
 const activeSet =

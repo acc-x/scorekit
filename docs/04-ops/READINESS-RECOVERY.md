@@ -38,7 +38,7 @@ Storage failures on an existing report are described as temporary unavailability
 
 The old deployed `NEXT_PUBLIC_WEBHOOK_URL` targets `n8n.heyandycarroll.com`, recorded retired in `acc-x/ax-agent-hub#3024` / PR #3025. It is downstream of report creation and did not cause the DNS error above. This release blocks that hostname, including stale browser configuration after rebuilding. It does not reactivate n8n or substitute a destination.
 
-Reports and lead details are stored in Upstash. Brevo receives the stored recipient, score summary, report link and PDF when email is submitted. No verified Airtable record, GHL sync, named Sales owner notification or nurture workflow follows from these operations. Other configured webhook hosts retain the platform's legacy best-effort behaviour, which is not a delivery guarantee. Any new integration requires an agreed destination, provenance/deduplication contract and controlled receiving-system evidence.
+Reports and lead details are stored in Upstash. Brevo receives the stored recipient, score summary, report link and PDF when email is submitted. PostHog project 135921 receives only the quiz funnel events and attribution properties described in `docs/03-engineering/ANALYTICS.md`; answers and lead fields must not be sent there. No verified Airtable record, GHL sync, named Sales owner notification or nurture workflow follows from these operations. Other configured webhook hosts retain the platform's legacy best-effort behaviour, which is not a delivery guarantee. Any new integration requires an agreed destination, provenance/deduplication contract and controlled receiving-system evidence.
 
 ## Release and rollback
 

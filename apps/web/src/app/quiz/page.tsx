@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { sections, getQuestionsForSection, calculateScore } from "@/lib/questions";
+import { sections, getQuestionsForSection, calculateScore, ACTIVE_TEMPLATE_ID } from "@/lib/questions";
+import { captureQuizStarted } from "@/lib/analytics";
 import { QuestionCard, type AnswerValue } from "@/components/QuestionCard";
 import { PillarIntro } from "@/components/PillarIntro";
 import { SectionProgress } from "@/components/SectionProgress";
@@ -42,6 +43,9 @@ export default function QuizPage() {
   }));
 
   const handleIntroComplete = () => {
+    if (currentStep.sectionIndex === 0) {
+      captureQuizStarted(ACTIVE_TEMPLATE_ID);
+    }
     // Move from intro to first question of this section
     setCurrentStep({ type: "question", sectionIndex: currentStep.sectionIndex, questionIndex: 0 });
   };

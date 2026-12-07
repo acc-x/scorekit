@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { getActiveTemplateContent } from "@/lib/active-template";
+import { AttributionCapture } from "@/components/AttributionCapture";
 
 /**
  * Aptos — self-hosted font (Microsoft / Office 365 default, not on Google Fonts).
@@ -110,6 +111,7 @@ export default function RootLayout({
     <html lang="en">
       <head>{brandStyle && <style dangerouslySetInnerHTML={{ __html: brandStyle }} />}</head>
       <body className={`${aptos.variable} antialiased`}>
+        <AttributionCapture />
         {children}
       </body>
     </html>
