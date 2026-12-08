@@ -18,6 +18,17 @@ Copy `apps/web/.env.example` to `apps/web/.env.local` for local development.
 
 ---
 
+## Analytics (PostHog)
+
+| Variable | Required | Description |
+|---|---|---|
+| `NEXT_PUBLIC_POSTHOG_PROJECT_KEY` | No | Public browser project key for quiz funnel analytics. Safe to expose in the client bundle. Leave unset to disable analytics. |
+| `NEXT_PUBLIC_POSTHOG_HOST` | No | PostHog ingestion host. Defaults to `https://eu.i.posthog.com`. |
+
+The Accelerator X deployment uses PostHog project `135921` and cookieless memory persistence. Event definitions and privacy constraints are in `docs/03-engineering/ANALYTICS.md`.
+
+---
+
 ## Webhook (lead/CRM integration)
 
 | Variable | Required | Description |

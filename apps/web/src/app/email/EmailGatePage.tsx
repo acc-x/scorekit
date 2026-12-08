@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { ScoreResult } from "@/lib/report-store/types";
+import { captureQuizCompleted } from "@/lib/analytics";
 
 interface EmailGatePageProps {
   heading: string;
@@ -100,6 +101,8 @@ export function EmailGatePage({ heading, subheading, ctaText, templateId, privac
 
       const { token, report: reportRecord } = await createRes.json() as { token: string; report: import("@/lib/report-store/types").ReportRecord };
       if (!token || !reportRecord) throw new Error("Report creation was not confirmed");
+
+      captureQuizCompleted(templateId);
 
       // Fire-and-forget webhook for Airtable/n8n ingestion
       if (typeof window !== "undefined") {

@@ -4,11 +4,14 @@ import QuizPage from './page';
 import { EmailGatePage } from '../email/EmailGatePage';
 
 const push = vi.hoisted(() => vi.fn());
+const posthogMock = vi.hoisted(() => ({ init: vi.fn(), capture: vi.fn() }));
+vi.mock('posthog-js', () => ({ default: posthogMock }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/lib/questions', () => ({
   sections: [{ id: 'qa', name: 'QA', description: 'Synthetic' }],
   getQuestionsForSection: () => [{ id: 'qa-question', required: true }],
   calculateScore: () => ({ percentage: 60 }),
+  ACTIVE_TEMPLATE_ID: 'ai-readiness',
 }));
 vi.mock('@/lib/test-data/quizTestAnswers', () => ({ buildTestAnswersForCurrentTemplate: () => ({ 'qa-question': 3 }) }));
 vi.mock('@/components/QuestionCard', () => ({ QuestionCard: ({ onAnswer }: { onAnswer: (answer: { questionId: string; value: number }) => void }) => <button onClick={() => onAnswer({ questionId: 'qa-question', value: 3 })}>Synthetic answer</button> }));
@@ -27,6 +30,7 @@ const gate = <EmailGatePage heading="Report" subheading="Details" ctaText="Creat
 beforeEach(() => {
   cleanup(); vi.clearAllMocks(); sessionStorage.clear();
   vi.stubEnv('NEXT_PUBLIC_WEBHOOK_URL', '');
+  vi.stubEnv('NEXT_PUBLIC_POSTHOG_PROJECT_KEY', 'phc_test');
   vi.stubGlobal('fetch', fetchMock);
   Element.prototype.scrollTo = vi.fn();
   fetchMock.mockResolvedValue({ ok: true, json: async () => ({ token: 'qa-token', report: { token: 'qa-token' } }) });
@@ -38,11 +42,15 @@ describe('new quiz submission scope', () => {
   it.each(['questionnaire', 'development test data'])('creates a new reference after identical %s completion', async (path) => {
     render(gate); await submitGate();
     const first = JSON.parse(fetchMock.mock.calls[0][1].body);
-    cleanup(); push.mockClear();
+    cleanup(); push.mockClear(); posthogMock.capture.mockClear();
     if (path === 'development test data') vi.stubEnv('NODE_ENV', 'development');
     render(<QuizPage />);
     if (path === 'questionnaire') {
       fireEvent.click(screen.getByRole('button', { name: 'Continue →' }));
+      expect(posthogMock.capture).toHaveBeenCalledWith('quiz_started', expect.objectContaining({ template_id: 'ai-readiness' }));
+      fireEvent.click(screen.getByRole('button', { name: '← Back' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue →' }));
+      expect(posthogMock.capture).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByRole('button', { name: 'Synthetic answer' }));
       fireEvent.click(screen.getByRole('button', { name: 'Next →' }));
     } else {

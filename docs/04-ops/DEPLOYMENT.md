@@ -36,6 +36,9 @@ NEXT_PUBLIC_BASE_PATH        /quiz/aireadiness
 # NEXT_PUBLIC_APP_URL        https://quiz.yourdomain.com
 
 SCOREKIT_TEMPLATE_ID         ai-readiness
+NEXT_PUBLIC_POSTHOG_PROJECT_KEY  phc_your-public-project-key
+# Optional non-EU PostHog region override:
+# NEXT_PUBLIC_POSTHOG_HOST     https://us.i.posthog.com
 NEXT_PUBLIC_WEBHOOK_URL  https://your-n8n.example.com/webhook/scorekit/quiz-submit
 UPSTASH_REDIS_REST_URL       https://your-db-id.upstash.io
 UPSTASH_REDIS_REST_TOKEN     your-upstash-token
