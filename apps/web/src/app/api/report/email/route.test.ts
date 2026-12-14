@@ -8,7 +8,7 @@ vi.mock('../pdf/route',()=>({renderPdf:mocks.renderPdf}));
 import { POST } from './route';
 import { EmailRejectedError } from '@/lib/email-provider/brevo';
 const token='f3ca71d0-238d-4bb0-945f-085189de602d';
-const report={token,templateId:'ai-readiness',createdAt:'2026-12-03',answers:{},result:{percentage:60,band:'Progressing',pillarScores:{leadership:3}},lead:{name:'QA',company:'Synthetic',email:'qa@example.com'}};
+const report={token,templateId:'ai-readiness',createdAt:'2026-12-08T10:00:00.000Z',answers:{},result:{total:72,max:120,percentage:60,band:'Progressing',pillarScores:{leadership:3}},lead:{name:'QA',company:'Synthetic',email:'qa@example.com'}};
 const request=()=>new NextRequest('http://localhost/api/report/email',{method:'POST',body:JSON.stringify({token,report:{lead:{email:'attacker@example.com'}}})});
 beforeEach(()=>{vi.resetAllMocks();vi.stubEnv('NEXT_PUBLIC_APP_URL','https://quiz.accelerator-x.ai');mocks.getReport.mockResolvedValue(report);mocks.claimEmailDelivery.mockResolvedValue(true);mocks.setEmailDelivery.mockResolvedValue(undefined);mocks.renderPdf.mockResolvedValue(Buffer.from('PDF'));mocks.sendEmail.mockResolvedValue(undefined);});
 describe('report email',()=>{
@@ -41,4 +41,43 @@ describe('report email',()=>{
   mocks.setEmailDelivery.mockRejectedValue(new Error('storage unavailable'));
   expect((await (await POST(request())).json()).status).toBe('unknown');expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
  });
+});
+
+it("links to the same prefixed report in the email", async () => {
+  vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/quiz/aireadiness/");
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://example.org/quiz/aireadiness/");
+  try {
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.sendEmail.mock.calls[0][0].htmlBody)
+      .toContain(`href="https://example.org/quiz/aireadiness/report/${token}"`);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("preserves one provider send across an in-flight duplicate and a later replay", async () => {
+  let state: string | undefined;
+  let release!: () => void;
+  mocks.claimEmailDelivery.mockImplementation(async () => {
+    if (state) return false;
+    state = "sending";
+    return true;
+  });
+  mocks.setEmailDelivery.mockImplementation(async (_, delivery) => { state = delivery.status; });
+  mocks.getEmailDelivery.mockImplementation(async () => ({ status: state }));
+  mocks.sendEmail.mockImplementation(() => new Promise<void>((resolve) => { release = resolve; }));
+
+  const pending = POST(request());
+  await vi.waitFor(() => expect(mocks.sendEmail).toHaveBeenCalledTimes(1));
+  expect((await (await POST(request())).json()).status).toBe("sending");
+  release();
+  expect((await (await pending).json()).status).toBe("accepted");
+  expect((await (await POST(request())).json()).status).toBe("accepted");
+  expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+});
+
+it("withholds a retry if recording the rejection fails", async () => {
+  mocks.sendEmail.mockRejectedValue(new EmailRejectedError("rejected"));
+  mocks.setEmailDelivery.mockRejectedValue(new Error("unavailable"));
+  expect((await (await POST(request())).json()).status).toBe("unknown");
 });

@@ -141,6 +141,7 @@ export interface TemplateContent {
   recommendations: Record<string, RecommendationContent>;
   nextSteps: Array<{ title: string; description: string }>;
   cta: {
+    summaryHeadline?: string;
     headline: string;
     body: string;
     buttonText: string;
@@ -215,6 +216,8 @@ export const aiReadinessContent: TemplateContent = {
 
   landing: {
     headline: "Is your organisation ready for AI?",
+    closingHeadline: "Ready to discover your AI readiness?",
+    valuePropsIntro: "Our assessment evaluates your organisation across key dimensions to give you a complete picture.",
     subheadline:
       "Take stock of your organisation’s AI readiness across leadership, data, people, processes and culture. Get scored results and suggested next steps based on your answers.",
     ctaText: "Take the Assessment",
@@ -427,6 +430,7 @@ export const aiReadinessContent: TemplateContent = {
   ],
 
   cta: {
+    summaryHeadline: "Discuss your results",
     headline: "Ready to accelerate your AI journey?",
     body: "Book a free 45-minute strategy session. We'll review your results together and map out your first 90 days.",
     buttonText: "Book your free strategy session",

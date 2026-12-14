@@ -3,6 +3,7 @@
   "token": "dev-fixture-capability-001",
   "createdAt": "2026-06-25T10:00:00.000Z",
   "templateId": "ai-capability",
+  "templateVersion": "1.1.0",
   "lead": {
     "email": "alex.rivera@example.com",
     "name": "Alex Rivera",

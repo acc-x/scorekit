@@ -1,3 +1,4 @@
+import { isLocalDemo } from "@/lib/local-demo";
 import Link from "next/link";
 import { getActiveTemplateContent } from "@/lib/active-template";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -39,7 +40,8 @@ export default function Home() {
   const brandName = brand?.name ?? "ScoreKit";
   const valueProps = landing.valueProps ?? [];
   const timeEstimate = landing.timeEstimate;
-  const trustLine = landing.trustLine;
+  const demo = isLocalDemo();
+  const trustLine = demo ? "Download the PDF here. Email and tracking are off." : landing.trustLine;
 
   return (
     <main className="min-h-screen">
@@ -49,8 +51,9 @@ export default function Home() {
       <section className="hero-dark min-h-[80vh] flex flex-col">
         <div className="flex-1 flex items-center justify-center px-6 py-12">
           <div className="max-w-4xl mx-auto text-center">
+            {demo && <p className="mb-4 font-semibold">Local demo · Use sample answers only. Reports expire after 15 minutes or a server restart.</p>}
             <h1 className="text-display text-5xl sm:text-7xl mb-6">
-              {landing.headline.includes("ready for AI") ? (
+              {landing.headline === "Is your organisation ready for AI?" ? (
                 <>
                   Is your organisation{" "}
                   <span className="text-highlight">ready for AI?</span>
@@ -94,7 +97,7 @@ export default function Home() {
               className="text-center mb-12 max-w-2xl mx-auto"
               style={{ color: "var(--color-text-on-light-secondary)" }}
             >
-              {landing.valuePropsIntro ?? "Our assessment evaluates your organisation across key dimensions to give you a complete picture."}
+              {landing.valuePropsIntro ?? "See what your answers reveal in each area."}
             </p>
 
             <div className="grid md:grid-cols-3 gap-6">
@@ -132,7 +135,7 @@ export default function Home() {
             className="text-display text-2xl md:text-3xl mb-4"
             style={{ color: "var(--color-text-on-light)" }}
           >
-            {landing.closingHeadline ?? "Ready to discover your AI readiness?"}
+            {landing.closingHeadline ?? `Ready to start ${content.meta.templateName}?`}
           </h2>
           {trustLine && (
             <p className="mb-8" style={{ color: "var(--color-text-on-light-secondary)" }}>

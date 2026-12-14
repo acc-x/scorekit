@@ -1,79 +1,14 @@
-# Architecture
+# ScoreKit architecture
 
-## Overview
+One Next.js deployment selects one assessment. A deployment carries the content and questions registered in that build. The two selectors must agree. Separate deployments need their own configuration and data ownership.
 
-ScoreKit is a template-driven audit engine with a web app front-end and pluggable integrations.
+| Stage | Source | Contract |
+|---|---|---|
+| Select | [Core content](../../packages/core/src/templates/index.ts) and [web questions](../../apps/web/src/lib/questions/) | Match IDs, sections, pillar vocabulary and scoring bands. |
+| Collect | [Quiz](../../apps/web/src/app/quiz/page.tsx) and [gate](../../apps/web/src/app/email/EmailGatePage.tsx) | The tab passes answers and results through session storage. Hosted submission retries reuse a reference for the same payload. |
+| Score and store | [Create](../../apps/web/src/app/api/report/create/route.ts) and [store](../../apps/web/src/lib/report-store/) | Validate, recompute, persist and read back. The hosted store is Upstash. An explicitly enabled local demonstration has its own temporary lifetime. |
+| Present | [Report page](../../apps/web/src/app/report/%5Bid%5D/page.tsx) and [PDF](../../apps/web/src/app/api/report/pdf/route.ts) | Check instrument compatibility before rendering. Share the answer projection, score interpretation and narrative source. |
+| Deliver | [Email route](../../apps/web/src/app/api/report/email/route.ts) | Claim a send against the stored record. Only a definite failure permits another send. |
+| Optional integrations | [Analytics](../../apps/web/src/lib/analytics.ts) and the hosted gate | Quiz events and a best-effort webhook have distinct meanings. Neither establishes receipt by a business owner. |
 
-## Tech stack (V1)
-
-| Layer | Tech |
-|-------|------|
-| Frontend | Next.js 16 (App Router) |
-| Styling | Tailwind CSS |
-| Language | TypeScript |
-| Package manager | pnpm |
-| State | React hooks + staged report access token model (see `docs/01-product/PRD-REPORT-ACCESS-TOKEN-MODEL.md`) |
-| Backend | Planned: Supabase or API routes |
-| CRM | GoHighLevel (webhook integration) |
-
-## File structure
-
-```text
-apps/web/
-├── src/
-│   ├── app/
-│   │   ├── page.tsx              # Landing page
-│   │   ├── quiz/page.tsx         # Multi-step questionnaire (30 questions)
-│   │   ├── email/page.tsx        # Email capture gate
-│   │   └── report/[id]/page.tsx  # Report display (insight-driven)
-│   ├── components/
-│   │   ├── QuestionCard.tsx      # Single question UI (all input types)
-│   │   ├── PillarIntro.tsx       # Section intro cards
-│   │   ├── SectionProgress.tsx   # Quiz progress with checkmarks
-│   │   └── ProgressBar.tsx       # Quiz progress indicator
-│   └── lib/
-│       └── questions.ts          # Question definitions + scoring logic
-
-packages/core/
-├── src/
-│   ├── types.ts                  # Core types (Question, Template, etc.)
-│   ├── template-loader.ts        # Template validation + loading
-│   └── templates/
-│       ├── index.ts              # Template registry
-│       └── ai-readiness/
-│           ├── content.ts        # Report copy (bands, pillars, CTAs)
-│           └── index.ts          # Template export
-```
-
-## Boundaries
-
-- **Core domain**: audit schema, scoring, report contract
-- **UI/design system**: components, Tailwind tokens
-- **Integrations**: GHL, email (n8n or direct)
-- **Template content**: questions, copy, recommendations
-
-## V1 runtime flow
-
-1. User lands on `/` → clicks "Start Assessment"
-2. User completes quiz at `/quiz` (30 questions, 7 sections, pillar-grouped)
-3. Email gate at `/email` captures lead info
-4. Report rendered at `/report/[id]` with insight-driven narrative
-5. PDF generated for download via API
-6. (Planned) PDF delivered by email
-7. (Planned) Lead upserted into GHL with tags
-
-## Current state (Dec 2025)
-
-- ✅ Landing page
-- ✅ Quiz flow (30 questions, 7 sections, pillar intros)
-- ✅ Email gate
-- ✅ Report page (insight-driven, band + pillar content)
-- ✅ Template content system (file-based, type-safe)
-- ✅ PDF generation (download)
-- ⏳ Email delivery (planned)
-- ⏳ Share card + Web Share API (planned)
-- ⏳ GHL integration (planned)
-
-## Post-V1
-
-- Research appendix module is separate and must not affect scoring
+Use the [route contract](API-SPEC.md), [score rules](SCORING-MODEL.md) and [configuration](../04-ops/ENV-VARS.md) as the implementation reference. Product proposals and the older CRM design notes are historical design material. There is no generic CRM sync service in the current web routes.

@@ -1,7 +1,5 @@
 /**
- * GoHighLevel API integration utilities
- * 
- * Primary use case: Contact upsert with PDF attachment for email delivery
+ * Legacy GoHighLevel adapter. The report submission flow does not call it.
  * Reference: docs/03-engineering/GHL-INTEGRATION.md
  */
 
@@ -16,7 +14,7 @@ export interface GHLContact {
 export interface GHLContactUpsert {
   contact: GHLContact;
   tags?: string[];
-  customFields?: Record<string, any>;
+  customFields?: Record<string, string | number | boolean | string[] | null>;
 }
 
 export interface GHLWorkflowTrigger {
@@ -25,186 +23,94 @@ export interface GHLWorkflowTrigger {
   event?: string;
 }
 
-/**
- * Base GHL API client with error handling and retry logic
- */
+interface SavedContact {
+  id: string;
+  email: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseContact(value: unknown): SavedContact {
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id.trim() ||
+      typeof value.email !== 'string' || !value.email.trim()) {
+    throw new Error('Invalid GHL contact');
+  }
+  return { id: value.id, email: value.email };
+}
+
 export class GHLClient {
-  private baseUrl: string;
-  private apiKey: string;
+  private readonly baseUrl = process.env.GHL_BASE_URL || 'https://api.msgsndr.com';
+  private readonly apiKey = process.env.GHL_API_KEY;
 
-  constructor() {
-    this.baseUrl = process.env.GHL_BASE_URL || 'https://api.msgsndr.com';
-    this.apiKey = process.env.GHL_API_KEY || '';
-    
-    if (!this.apiKey) {
-      console.warn('[GHL] API key not configured');
-    }
+  private async request(endpoint: string, options: RequestInit = {}): Promise<Response> {
+    if (!this.apiKey) throw new Error('GHL API key not configured');
+    const headers = new Headers({ Authorization: `Bearer ${this.apiKey}` });
+    if (typeof options.body === 'string') headers.set('Content-Type', 'application/json');
+
+    const response = await fetch(this.baseUrl + endpoint, { ...options, headers });
+    if (!response.ok) throw new Error(`GHL API error: ${response.status}`);
+    return response;
   }
 
-  private async request<T>(
-    endpoint: string,
-    options: RequestInit = {}
-  ): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
-    const headers = {
-      'Authorization': `Bearer ${this.apiKey}`,
-      'Content-Type': 'application/json',
-      ...options.headers,
-    };
+  async upsertContact(data: GHLContactUpsert): Promise<{ contact: SavedContact; created: boolean }> {
+    const { email, name, company, phone, website } = data.contact;
+    const search = await this.request(`/contacts/search?query=${encodeURIComponent(email)}`);
+    const result: unknown = await search.json();
 
-    try {
-      const response = await fetch(url, {
-        ...options,
-        headers,
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`GHL API error: ${response.status} ${errorText}`);
-      }
-
-      return response.json();
-    } catch (error) {
-      console.error('[GHL] API request failed:', error);
-      throw error;
+    // Only a successful, well-formed search can establish that a contact is new.
+    if (!isRecord(result) || !Array.isArray(result.contacts)) {
+      throw new Error('Invalid GHL search response');
     }
-  }
-
-  /**
-   * Upsert contact (create or update based on email)
-   */
-  async upsertContact(data: GHLContactUpsert): Promise<{ contact: any; created: boolean }> {
-    try {
-      // First try to find existing contact by email
-      const existingContact = await this.findContactByEmail(data.contact.email);
-      
-      if (existingContact) {
-        // Update existing contact
-        const updated = await this.updateContact(existingContact.id, data);
-        return { contact: updated, created: false };
-      } else {
-        // Create new contact
-        const created = await this.createContact(data);
-        return { contact: created, created: true };
-      }
-    } catch (error) {
-      console.error('[GHL] Contact upsert failed:', error);
-      throw error;
-    }
-  }
-
-  private async findContactByEmail(email: string): Promise<any | null> {
-    try {
-      const response = await this.request<{ contacts: any[] }>(
-        `/contacts/search?query=${encodeURIComponent(email)}`
-      );
-      
-      return response.contacts.find(c => c.email === email) || null;
-    } catch (error) {
-      // If search fails, assume contact doesn't exist
-      console.warn('[GHL] Contact search failed, assuming new contact:', error);
-      return null;
-    }
-  }
-
-  private async createContact(data: GHLContactUpsert): Promise<any> {
-    const payload = {
-      email: data.contact.email,
-      name: data.contact.name || '',
-      companyName: data.contact.company || '',
-      phone: data.contact.phone || '',
-      website: data.contact.website || '',
+    const existing = result.contacts.map(parseContact).find((contact) => contact.email === email);
+    const payload = existing ? {
+      name: name || undefined,
+      companyName: company || undefined,
+      phone: phone || undefined,
+      website: website || undefined,
+      tags: data.tags,
+      customFields: data.customFields,
+    } : {
+      email,
+      name: name || '',
+      companyName: company || '',
+      phone: phone || '',
+      website: website || '',
       tags: data.tags || [],
       customFields: data.customFields || {},
     };
 
-    return this.request('/contacts', {
-      method: 'POST',
+    const response = await this.request(existing ? `/contacts/${encodeURIComponent(existing.id)}` : '/contacts', {
+      method: existing ? 'PUT' : 'POST',
       body: JSON.stringify(payload),
     });
+    const body: unknown = await response.json();
+    const contact = parseContact(isRecord(body) && 'contact' in body ? body.contact : body);
+    return { contact, created: !existing };
   }
 
-  private async updateContact(contactId: string, data: GHLContactUpsert): Promise<any> {
-    const payload = {
-      name: data.contact.name || undefined,
-      companyName: data.contact.company || undefined,
-      phone: data.contact.phone || undefined,
-      website: data.contact.website || undefined,
-      tags: data.tags || undefined,
-      customFields: data.customFields || undefined,
-    };
-
-    // Remove undefined values
-    Object.keys(payload).forEach(key => {
-      if (payload[key as keyof typeof payload] === undefined) {
-        delete payload[key as keyof typeof payload];
-      }
-    });
-
-    return this.request(`/contacts/${contactId}`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  /**
-   * Upload file (e.g., PDF) and return file URL
-   */
   async uploadFile(buffer: Buffer, filename: string, mimeType: string): Promise<string> {
     const formData = new FormData();
-    
-    // Convert Buffer to Uint8Array for Blob compatibility
-    const uint8Array = new Uint8Array(buffer);
-    const blob = new Blob([uint8Array], { type: mimeType });
-    
-    formData.append('file', blob, filename);
-    
-    try {
-      const response = await fetch(`${this.baseUrl}/uploads`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${this.apiKey}`,
-        },
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`GHL upload error: ${response.status} ${errorText}`);
-      }
-
-      const result = await response.json();
-      return result.url;
-    } catch (error) {
-      console.error('[GHL] File upload failed:', error);
-      throw error;
+    formData.append('file', new Blob([new Uint8Array(buffer)], { type: mimeType }), filename);
+    const response = await this.request('/uploads', { method: 'POST', body: formData });
+    const result: unknown = await response.json();
+    if (!isRecord(result) || typeof result.url !== 'string' || !URL.canParse(result.url) ||
+        new URL(result.url).protocol !== 'https:') {
+      throw new Error('Invalid GHL upload URL');
     }
+    return result.url;
   }
 
-  /**
-   * Trigger workflow for a contact
-   */
   async triggerWorkflow(contactId: string, workflowId?: string): Promise<void> {
-    try {
-      const payload = {
+    await this.request('/workflows/trigger', {
+      method: 'POST',
+      body: JSON.stringify({
         contactId,
         workflowId: workflowId || process.env.GHL_PDF_EMAIL_WORKFLOW_ID,
-      };
-
-      await this.request('/workflows/trigger', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-
-      console.log('[GHL] Workflow triggered for contact:', contactId);
-    } catch (error) {
-      console.error('[GHL] Workflow trigger failed:', error);
-      throw error;
-    }
+      }),
+    });
   }
 }
 
-/**
- * Singleton instance for use in API routes
- */
 export const ghlClient = new GHLClient();

@@ -3,13 +3,17 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { ScoreResult } from "@/lib/report-store/types";
+import { requestReportEmail } from "@/lib/report-email";
+import { useLocalDemo } from "@/components/LocalDemo";
 import { captureQuizCompleted } from "@/lib/analytics";
+import { publicReportUrl, reportApiPath, reportPath } from "@/lib/urls";
 
 interface EmailGatePageProps {
   heading: string;
   subheading: string;
   ctaText: string;
   templateId: string;
+  templateVersion: string;
   privacyPolicyUrl: string;
   consentText?: string;
 }
@@ -21,8 +25,9 @@ const normalizeWebsite = (value: string): string => {
   return `https://${trimmed}`;
 };
 
-export function EmailGatePage({ heading, subheading, ctaText, templateId, privacyPolicyUrl, consentText }: EmailGatePageProps) {
+export function EmailGatePage({ heading, subheading, ctaText, templateId, templateVersion, privacyPolicyUrl, consentText }: EmailGatePageProps) {
   const router = useRouter();
+  const demo = useLocalDemo();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
@@ -31,28 +36,41 @@ export function EmailGatePage({ heading, subheading, ctaText, templateId, privac
   const [consented, setConsented] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [needsRestart, setNeedsRestart] = useState(false);
   const [hasResult, setHasResult] = useState<boolean | null>(null); // null = not yet checked
 
   useEffect(() => {
-    const result = sessionStorage.getItem("scorekit_result");
-    if (!result) {
+    const stored = sessionStorage.getItem("scorekit_result");
+    if (!stored) {
       router.push("/quiz");
     } else {
-      setHasResult(true);
+      try {
+        const completed = JSON.parse(stored);
+        // A server rejection must survive a later navigation-context render.
+        if (completed?.templateId !== templateId || completed?.templateVersion !== templateVersion || !completed.result) {
+          setNeedsRestart(true);
+          return;
+        }
+        setHasResult(true);
+      } catch {
+        setNeedsRestart(true);
+      }
     }
-  }, [router]);
+  }, [router, templateId, templateVersion]);
 
-  const sendWebhook = (payload: Record<string, unknown>) => {
+  const sendWebhook = (payload: Record<string, unknown> & { token: string }) => {
     const webhookUrl = process.env.NEXT_PUBLIC_WEBHOOK_URL;
     if (!webhookUrl) return;
+    let reportUrl: string;
     // Retired AX receiver: do not send respondent data to an unmaintained host.
     try {
       if (new URL(webhookUrl).hostname === "n8n.heyandycarroll.com") return;
+      reportUrl = publicReportUrl(payload.token, window.location.origin);
     } catch { return; }
     fetch(webhookUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, report_url: reportUrl }),
     }).catch((error) => {
       console.error("Webhook submission failed:", error);
     });
@@ -74,24 +92,40 @@ export function EmailGatePage({ heading, subheading, ctaText, templateId, privac
       }
 
       const answers = storedAnswers ? (JSON.parse(storedAnswers) as Record<string, unknown>) : {};
-      const result = JSON.parse(storedResult) as ScoreResult;
+      const completed = JSON.parse(storedResult);
+      if (completed?.templateId !== templateId || completed?.templateVersion !== templateVersion || !completed.result) {
+        setNeedsRestart(true);
+        return;
+      }
+      const result = completed.result as ScoreResult;
       const normalizedWebsite = normalizeWebsite(website);
 
-      const payload = { templateId, answers, result, lead: { email, name, company, role, website: normalizedWebsite } };
-      const payloadJson = JSON.stringify(payload);
+      const lead = demo ? undefined : { email, name, company, role, website: normalizedWebsite };
+      const payload = { templateId, templateVersion, answers, result, lead };
+      // Quiz completion resets this reference. Demo retries need no second copy of the answers.
+      const payloadJson = demo ? "local-demo" : JSON.stringify(payload);
       const previous = JSON.parse(sessionStorage.getItem("scorekit_submission") ?? "null") as { payload: string; id: string } | null;
       const submissionId = previous?.payload === payloadJson ? previous.id : crypto.randomUUID();
       // Persist before the request, including when its response is lost.
       sessionStorage.setItem("scorekit_submission", JSON.stringify({ payload: payloadJson, id: submissionId }));
-      const createRes = await fetch("/api/report/create", {
+      const createRes = await fetch(reportApiPath("create"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...payload, submissionId }),
       });
 
       if (!createRes.ok) {
-        const errText = await createRes.text().catch(() => "Unknown error");
-        console.error("[REPORT] Failed to create report:", errText);
+        if (createRes.status === 409) {
+          setNeedsRestart(true);
+          return;
+        }
+        if (createRes.status === 404) {
+          console.error(`[REPORT] POST ${reportApiPath("create")} returned 404. Check NEXT_PUBLIC_BASE_PATH and the deployment route.`);
+          setSubmitError("We could not find the report service. Your answers are saved in this tab. Please contact the assessment organiser.");
+          setIsSubmitting(false);
+          return;
+        }
+        console.error("[REPORT] Report creation failed with status", createRes.status);
         setSubmitError(createRes.status === 400
           ? "We could not validate your assessment. Check your details and complete all scored questions before submitting again."
           : "Report storage is temporarily unavailable. Your answers are saved in this tab. Please retry here; we will use the same submission reference.");
@@ -102,52 +136,54 @@ export function EmailGatePage({ heading, subheading, ctaText, templateId, privac
       const { token, report: reportRecord } = await createRes.json() as { token: string; report: import("@/lib/report-store/types").ReportRecord };
       if (!token || !reportRecord) throw new Error("Report creation was not confirmed");
 
+      if (demo) {
+        router.push(reportPath(token));
+        return;
+      }
       captureQuizCompleted(templateId);
 
       // Fire-and-forget webhook for Airtable/n8n ingestion
       if (typeof window !== "undefined") {
-        const reportUrl = `${window.location.origin}/report/${token}`;
         sendWebhook({
           source: "scorekit",
           template_id: templateId,
           token,
-          report_url: reportUrl,
           email,
           name,
           company,
           role,
           website: normalizedWebsite,
-          overall_score: result.percentage,
-          overall_band: result.band,
+          overall_score: reportRecord.result.percentage,
+          overall_band: reportRecord.result.band,
           primary_constraint: undefined,
-          pillar_scores: result.pillarScores,
-          answers,
+          pillar_scores: reportRecord.result.pillarScores,
+          answers: reportRecord.answers,
           consent_given: true,
           consent_timestamp: new Date().toISOString(),
           privacy_policy_url: privacyPolicyUrl,
         });
       }
 
-      // Await the attempt; the report page reads the persistent delivery status.
-      // Email failure must never hide a successfully created report.
-      try {
-        await fetch("/api/report/email", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ token }),
-          signal: AbortSignal.timeout(45000),
-        });
-      } catch (error) {
-        console.error("Email submission could not be confirmed:", error);
-      }
-
-      router.push(`/report/${token}`);
-    } catch (err) {
-      console.error("[REPORT] Unexpected error:", err);
+      // A slow provider must not delay a stored report. The report screen
+      // observes this attempt without starting a second send.
+      void requestReportEmail(token);
+      router.push(reportPath(token));
+    } catch {
       setSubmitError("Something went wrong. Please try again.");
       setIsSubmitting(false);
     }
   };
+
+  if (needsRestart) {
+    return (
+      <main className="page-bg min-h-screen flex items-center justify-center px-4">
+        <div className="card max-w-md space-y-4">
+          <p role="alert">This assessment has changed. Please start again so your answers match the current questions.</p>
+          <button type="button" className="btn-primary" onClick={() => router.push("/quiz")}>Start again</button>
+        </div>
+      </main>
+    );
+  }
 
   if (!hasResult) {
     return (
@@ -157,8 +193,23 @@ export function EmailGatePage({ heading, subheading, ctaText, templateId, privac
     );
   }
 
-  return (
+  if (demo) {
+    return (
+      <main className="page-bg flow-shell">
+        <form onSubmit={handleSubmit} className="card max-w-md text-center space-y-4">
+          <h1 className="section-heading text-2xl">Preview your local demo report</h1>
+          <p className="body-text">We use a sample name and company. Email, lead capture and analytics are off.</p>
+          <p className="body-text">Download the PDF before your report expires in 15 minutes or when the server restarts.</p>
+          {submitError && <p role="alert" className="text-error">{submitError}</p>}
+          <button type="submit" disabled={isSubmitting} className="btn-primary">
+            {isSubmitting ? "Generating report..." : "View demo report"}
+          </button>
+        </form>
+      </main>
+    );
+  }
 
+  return (
     <form onSubmit={handleSubmit} className="page-bg flow-shell">
       <div className="flow-panel flow-panel-sm">
         <div className="flow-panel-header">

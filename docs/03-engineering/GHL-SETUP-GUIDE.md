@@ -1,3 +1,5 @@
+> **Historical design material.** Use the [current route contract](API-SPEC.md) and [supported settings](../04-ops/ENV-VARS.md) before changing an integration. The proposals here do not establish live delivery or provider support.
+
 # GoHighLevel Setup Guide for PDF Email Delivery
 
 This guide walks you through configuring GoHighLevel to automatically send PDF reports to users who complete the assessment.

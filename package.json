@@ -10,9 +10,12 @@
     "test": "pnpm -r test",
     "test:coverage": "pnpm -r test:coverage",
     "test:watch": "pnpm --filter @scorekit/core test:watch",
+    "report:browser-cost": "node scripts/browser-cost.mjs",
+    "test:browser": "node scripts/test-browser.mjs",
     "convert-logos": "node scripts/convert-logos.mjs"
   },
   "devDependencies": {
+    "playwright-core": "1.62.1",
     "sharp": "^0.33.5",
     "typescript": "^5.0.0"
   },

@@ -1,3 +1,5 @@
+> **Historical design material.** Use the [current route contract](API-SPEC.md) and [supported settings](../04-ops/ENV-VARS.md) before changing an integration. The proposals here do not establish live delivery or provider support.
+
 # GoHighLevel Integration
 
 ## Purpose

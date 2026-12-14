@@ -12,13 +12,13 @@ interface SectionProgressProps {
 
 export function SectionProgress({ sections, currentSectionId, className }: SectionProgressProps) {
   return (
-    <div className={`flex items-center justify-center gap-2 flex-wrap ${className ?? "mb-8"}`}>
+    <ol aria-label="Assessment sections" className={`flex items-center justify-center gap-2 flex-wrap ${className ?? "mb-8"}`}>
       {sections.map((section, index) => {
         const isCurrent = section.id === currentSectionId;
-        const isCompleted = section.completed;
+        const isCompleted = section.completed && !isCurrent;
 
         return (
-          <div key={section.id} className="flex items-center">
+          <li key={section.id} aria-current={isCurrent ? "step" : undefined} className="flex items-center">
             {index > 0 && (
               <div
                 className={`w-4 h-0.5 mx-1 ${
@@ -44,6 +44,7 @@ export function SectionProgress({ sections, currentSectionId, className }: Secti
             >
               {isCompleted && (
                 <svg
+                  aria-hidden="true"
                   className="w-3.5 h-3.5"
                   fill="currentColor"
                   viewBox="0 0 20 20"
@@ -55,12 +56,12 @@ export function SectionProgress({ sections, currentSectionId, className }: Secti
                   />
                 </svg>
               )}
-              <span className="hidden sm:inline">{section.name}</span>
-              <span className="sm:hidden">{index + 1}</span>
+              <span className="sr-only sm:not-sr-only">{section.name}</span>
+              <span aria-hidden="true" className="sm:hidden">{index + 1}</span>
             </div>
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }

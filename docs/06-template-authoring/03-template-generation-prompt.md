@@ -1,6 +1,6 @@
 # ScoreKit — Template Generation Prompt
 
-**How to use this:** Paste your completed `02-worksheet.md` below the line marked `[PASTE YOUR WORKSHEET HERE]`, then paste the entire document into Claude (or any capable LLM). You'll get back a ready-to-use `content.ts` file.
+**How to use this:** Paste your completed `02-worksheet.md` below the line marked `[PASTE YOUR WORKSHEET HERE]`, then paste the entire document into Claude (or any capable LLM). Review both generated modules before using them.
 
 ---
 
@@ -12,9 +12,11 @@
 
 ## Your task
 
-Generate a complete, production-ready `content.ts` file for a ScoreKit quiz template based on the worksheet above.
+Draft the content and question modules for a ScoreKit quiz template based on the worksheet above.
 
-### The TypeScript interface you must match exactly
+### Content fields
+
+Use this subset of the shared type as a reference. Import `TemplateContent` from `@scorekit/core` in the output.
 
 ```typescript
 export type ScoreLevel = "low" | "medium" | "high";
@@ -96,7 +98,9 @@ export interface TemplateContent {
       profile?: string;
     };
   };
+  bands: Array<{ id: string; name: string; minScore: number; maxScore: number }>;
   bandIntros: Record<string, BandContent>;
+  legal: { privacyPolicyUrl: string; consentText?: string };
   pillarLabels: Record<string, string>;
   pillarInsights: Record<string, Record<ScoreLevel, PillarInsight>>;
   recommendations: Record<string, RecommendationContent>;
@@ -114,13 +118,13 @@ export interface TemplateContent {
 
 1. **Match the interface exactly.** Do not add or invent fields not in the interface above. Do not omit required fields.
 2. **Use the worksheet values verbatim** wherever possible. Do not paraphrase unless the original is clearly a placeholder or example.
-3. **Band keys** in `bandIntros` must match the band labels from the worksheet exactly (e.g. `"Foundation Stage"`, `"Building Momentum"`).
+3. Declare five bands with distinct IDs and names. Start at 0. Set each maximum to the next minimum and the final maximum to 100. Flag any band that the rounded scores cannot reach. **Band keys** in `bandIntros` must match the band labels from the worksheet exactly (e.g. `"Foundation Stage"`, `"Building Momentum"`).
 4. **Pillar keys** in `pillarLabels`, `pillarInsights`, and `recommendations` must match the pillar IDs from the worksheet exactly.
 5. **Colors**: If only a primary colour is given, set `text: "#111827"`, `mutedText: "#64748b"`, `background: "#ffffff"`, `surface: "#f8fafc"`. Derive `primaryHover` by darkening the primary ~10%.
 6. **Optional fields**: Only include optional fields if the worksheet provides a value. Do not include them with placeholder values.
 7. **Mark ambiguity**: If any worksheet field is missing, ambiguous, or clearly a placeholder, fill in a reasonable value and append `// [REVIEW]` on that line.
 8. **Export name**: Name the exported constant after the templateId in camelCase + `Content` (e.g. `templateId: "fitness-readiness"` → `export const fitnessReadinessContent: TemplateContent`).
-9. **Deprecated re-export**: Add `/** @deprecated Use [exportName] instead */ export const content = [exportName];` at the bottom.
+9. Use the supplied privacy policy URL. When it is missing, flag it for review and use `https://example.org/privacy` as a test placeholder.
 10. **File header**: Start the file with:
     ```typescript
     /**
@@ -132,30 +136,14 @@ export interface TemplateContent {
 
 ### Output format
 
-Output the complete `content.ts` file as a single TypeScript code block. Then output a separate section titled **"Questions for `questions.ts`"** containing:
+Output two TypeScript code blocks, one per file. Substitute the worksheet ID for `[id]`.
 
-```
-## Questions for questions.ts
+1. `packages/core/src/templates/[id]/content.ts` imports the shared type and exports the named content constant.
+2. `apps/web/src/lib/questions/[id].ts` starts with `import type { Question, Section } from "@/lib/questions/types";`. Export `const sections: Section[]` and `const questions: Question[]`.
 
-> Note: Until Part 2 of the ScoreKit architecture is complete, you must also add
-> your sections and questions to apps/web/src/lib/questions.ts manually.
-> See docs/06-template-authoring/README.md Step 4b for instructions.
+Each section uses `{ id, name, description, type, questionIds }`. Use `type: "pillar"` for scored sections and `type: "context"` for unscored sections. List every question ID exactly once across the sections. Use unique section and question IDs.
 
-### Sections array entry
+- Each diagnostic question needs `id`, `text`, `category: "diagnostic"`, `questionType: "maturity"`, `inputType: "radio"`, a `pillarId` matching its section ID, and five labelled options valued 1–5 in order.
+- Each context question needs `id`, `text`, `category: "context"`, a `questionType` (aspiration, demographics or pain) and an `inputType` (select, multi-select or text). Omit `pillarId`. Give each select or multi-select option an `id` and a `label`.
 
-[TypeScript for your pillar sections]
-
-### Questions array entries
-
-[TypeScript for all your questions — diagnostic and context]
-```
-
-For the `questions.ts` section:
-- Each section should follow the pattern: `{ id: "[pillar-id]", name: "[Pillar Name]", description: "[Pillar Description]", type: "diagnostic" as const }`
-- Context questions should use `type: "context" as const` and have no `pillarId`
-- Each diagnostic question should have: `id`, `text`, `category: "diagnostic"`, `questionType: "maturity"`, `inputType: "radio"`, `pillarId`, and `options` as `[{ value: 1, label: "..." }, ..., { value: 5, label: "..." }]`
-- Each context question should have: `id`, `text`, `category: "context"`, `questionType` (use `"aspiration"` for goal questions, `"demographics"` for profile questions, `"pain"` for blocker questions), `inputType` (`"select"`, `"multi-select"`, or `"text"`), and `options` as `[{ id: "...", label: "..." }]` for select/multi-select types
-
----
-
-Once generated, spot-check any lines marked `// [REVIEW]` and replace with your actual values before dropping the file into your template directory.
+Review any lines marked `// [REVIEW]` and register both modules as described in [the authoring guide](./README.md).

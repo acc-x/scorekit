@@ -1,36 +1,16 @@
-/**
- * Question-set registry + scoring.
- * ============================================================
- * The quiz engine imports `sections`, `getQuestionsForSection`, and
- * `calculateScore` from "@/lib/questions" (this module). Which question set is
- * active is chosen by NEXT_PUBLIC_SCOREKIT_TEMPLATE_ID — the client-visible
- * twin of SCOREKIT_TEMPLATE_ID (which selects report content server-side).
- * Both must be set to the same value in a deployment.
- *
- * To add a template: create ./your-template.ts exporting `sections` and
- * `questions`, then register it in QUESTION_SETS below. Score bands come from
- * the template's content (`bands` in content.ts); when absent, scoring falls
- * back to the default 4-band logic.
- */
-import { templates } from "@scorekit/core";
-import type { Band, TemplateContent } from "@scorekit/core";
-import * as aiReadiness from "./ai-readiness";
-import * as aiCapability from "./ai-capability";
-import type { Question, Section, QuestionSet, ScoreResult } from "./types";
+import type { Band } from "@scorekit/core";
+import { DEFAULT_TEMPLATE_ID, resolveTemplate } from "../template-registry";
+import type { Question, Section, ScoreResult } from "./types";
 
-const DEFAULT_TEMPLATE_ID = "ai-readiness";
-
-const QUESTION_SETS: Record<string, QuestionSet> = {
-  "ai-readiness": { sections: aiReadiness.sections, questions: aiReadiness.questions },
-  "ai-capability": { sections: aiCapability.sections, questions: aiCapability.questions },
-};
-
+// Read the public selector directly so Next.js can inline it in the quiz.
 export const ACTIVE_TEMPLATE_ID =
-  process.env.NEXT_PUBLIC_SCOREKIT_TEMPLATE_ID ?? DEFAULT_TEMPLATE_ID;
+  process.env.NEXT_PUBLIC_SCOREKIT_TEMPLATE_ID || DEFAULT_TEMPLATE_ID;
 
-const activeSet =
-  QUESTION_SETS[ACTIVE_TEMPLATE_ID] ?? QUESTION_SETS[DEFAULT_TEMPLATE_ID];
+const { content, questionSet: activeSet } = resolveTemplate(
+  ACTIVE_TEMPLATE_ID, "NEXT_PUBLIC_SCOREKIT_TEMPLATE_ID",
+);
 
+export const ACTIVE_TEMPLATE_VERSION = content.meta.version;
 export const sections: Section[] = activeSet.sections;
 export const questions: Question[] = activeSet.questions;
 export type { Question, Section } from "./types";
@@ -47,12 +27,6 @@ export function getQuestionsForSection(sectionId: string): Question[] {
 // Get pillar sections only (excluding context)
 export function getPillarSections(): Section[] {
   return sections.filter((s) => s.type === "pillar");
-}
-
-/** Bands declared on the active template's content, if any. */
-function activeBands(): Band[] | undefined {
-  const content = (templates as Record<string, TemplateContent>)[ACTIVE_TEMPLATE_ID];
-  return content?.bands;
 }
 
 /**
@@ -107,7 +81,7 @@ export function calculateScore(answers: Record<string, number>): ScoreResult {
 
   const max = scoredQuestionCount * 5;
   const percentage = max > 0 ? Math.round((total / max) * 100) : 0;
-  const band = bandForPercentage(percentage, activeBands());
+  const band = bandForPercentage(percentage, content.bands);
 
   return { total, max, percentage, pillarScores, band };
 }

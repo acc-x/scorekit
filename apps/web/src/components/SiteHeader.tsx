@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { assetUrl } from "@/lib/urls";
 import type { ReactNode } from "react";
 
 interface SiteHeaderProps {
@@ -33,7 +34,7 @@ export function SiteHeader({ logoPath, brandName, action }: SiteHeaderProps) {
     <header className="sticky top-0 z-50 border-b border-surface bg-white">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 md:px-6">
         <Image
-          src={logoPath}
+          src={assetUrl(logoPath)}
           alt={brandName}
           width={140}
           height={32}

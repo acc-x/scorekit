@@ -1,3 +1,5 @@
+> **Historical design material.** Use the [current route contract](API-SPEC.md) and [supported settings](../04-ops/ENV-VARS.md) before changing an integration. The proposals here do not establish live delivery or provider support.
+
 # Integration Guide (generic)
 
 This guide describes a way to connect ScoreKit to your own data store and CRM without exposing private infrastructure details. It assumes Airtable or Supabase for storage and n8n (or any webhook-capable tool) as the broker.

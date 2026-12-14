@@ -1,3 +1,5 @@
+import { useId, type Ref } from "react";
+
 interface PillarIntroProps {
   pillarName: string;
   pillarDescription: string;
@@ -6,6 +8,7 @@ interface PillarIntroProps {
   totalPillars: number;
   onContinue?: () => void;
   wrapInCard?: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 export function PillarIntro({
@@ -16,19 +19,29 @@ export function PillarIntro({
   totalPillars,
   onContinue,
   wrapInCard = true,
+  headingRef,
 }: PillarIntroProps) {
+  const progressId = useId();
+  const descriptionId = useId();
   const content = (
     <div className="pillar-intro">
       <div className="pillar-intro-divider" aria-hidden="true" />
 
       <div className="pillar-intro-content">
-        <div className="section-label pillar-intro-kicker">
+        <div id={progressId} className="section-label pillar-intro-kicker">
           SECTION {pillarNumber} OF {totalPillars}
         </div>
 
-        <h2 className="pillar-intro-title">{pillarName}</h2>
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          aria-describedby={`${progressId} ${descriptionId}`}
+          className="pillar-intro-title"
+        >
+          {pillarName}
+        </h2>
 
-        <p className="body-text pillar-intro-description">{pillarDescription}</p>
+        <p id={descriptionId} className="body-text pillar-intro-description">{pillarDescription}</p>
 
         <div className="muted-text pillar-intro-meta">
           {questionCount} {questionCount === 1 ? "question" : "questions"}

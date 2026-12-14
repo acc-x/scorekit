@@ -1,4 +1,5 @@
 import { Redis } from "@upstash/redis";
+import { reportVersion } from "../report-version";
 import type { CreateReportInput, EmailDelivery, ReportRecord, ReportStore, ReportToken } from "./types";
 
 const KEY_PREFIX = "scorekit:report:";
@@ -9,9 +10,19 @@ function generateToken(): ReportToken {
 }
 
 export function createUpstashReportStore(): ReportStore {
+  // Any explicit manual override owns the entire pair. Never send a managed
+  // token to a manual endpoint, or a manual token to the managed endpoint.
+  let url = process.env.UPSTASH_REDIS_REST_URL;
+  let token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (url === undefined && token === undefined) {
+    url = process.env.KV_REST_API_URL;
+    token = process.env.KV_REST_API_TOKEN;
+  }
+  if (!url?.trim() || !token?.trim()) throw new Error("Persistent report storage is not configured");
+
   const redis = new Redis({
-    url: (process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL)!,
-    token: (process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN)!,
+    url,
+    token,
     retry: false,
     signal: () => AbortSignal.timeout(10000),
   });
@@ -40,6 +51,7 @@ export function createUpstashReportStore(): ReportStore {
         token,
         createdAt: new Date().toISOString(),
         templateId: input.templateId,
+        templateVersion: input.templateVersion,
         answers: input.answers,
         result: input.result,
         lead: input.lead,
@@ -50,7 +62,9 @@ export function createUpstashReportStore(): ReportStore {
       });
       if (!created) {
         const existing = await this.getReport(token);
-        if (!existing || JSON.stringify([existing.templateId, existing.answers, existing.result, existing.lead]) !== JSON.stringify([record.templateId, record.answers, record.result, record.lead])) {
+        if (!existing || reportVersion(existing) !== reportVersion(record) ||
+            JSON.stringify([existing.templateId, existing.answers, existing.result, existing.lead]) !==
+            JSON.stringify([record.templateId, record.answers, record.result, record.lead])) {
           throw new Error("Report token belongs to a different submission");
         }
       }

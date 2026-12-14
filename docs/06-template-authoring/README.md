@@ -1,162 +1,88 @@
-# ScoreKit — Template Authoring Guide
+# Add an assessment template
 
-ScoreKit is a white-label quiz platform. You deploy it once; every new quiz is just a new template. This guide walks you from "I have a quiz idea" to "my quiz is live" in five steps.
+An assessment pairs **report content in core** with **questions in web**. One ID joins the two. The server uses the same registry as the quiz, so there is no separate server list to maintain.
 
----
+This walkthrough adds a local three-question example. It uses fictional text, the included globe icon and synthetic answers. You need Node 22 and pnpm 10.18.3. You can run the tests without cloud accounts, credentials or a running server.
 
-## The 5-step process
+## 1. Run the example
 
-```
-1. DESIGN    → Use AI to design your quiz architecture (pillars, questions, bands)
-2. REVIEW    → Refine the output until it's right
-3. GENERATE  → Use AI to produce your content.ts file
-4. INSTALL   → Drop the file in, register it, set your env var
-5. DEPLOY    → Push to Vercel — your quiz is live
-```
-
----
-
-## Step 1 — Design your quiz with AI
-
-**First read [`04-instrument-design-standard.md`](./04-instrument-design-standard.md)** — the shared grammar (5 options valued 1–5, 5 declared bands, anchor options, free-text anchors, how to size the question count) that every template follows.
-
-Open [`01-quiz-design-prompt.md`](./01-quiz-design-prompt.md). Fill in 5 lines about your quiz, paste the whole thing into Claude (or any LLM). You'll get back:
-
-- A set of assessment pillars tailored to your domain
-- 4–5 questions per pillar, each with 5 concrete answer options
-- Context questions (unscored demographics and goals)
-- Band names and thresholds that fit your topic
-- Insights and recommendations per pillar
-
-**This step is optional** if you already know exactly what you want — skip to Step 2.
-
-## Step 2 — Fill in the worksheet
-
-Open [`02-worksheet.md`](./02-worksheet.md) and fill it in with your design output (or your own ideas). This structured format is what the generation prompt in Step 3 expects.
-
-## Step 3 — Generate your content.ts
-
-Open [`03-template-generation-prompt.md`](./03-template-generation-prompt.md). Paste your completed worksheet into it, then paste the whole thing into Claude. You'll get back a ready-to-use `content.ts` file.
-
-Spot-check any fields marked `// [REVIEW]` — these are places where your input was ambiguous and Claude made a reasonable guess.
-
-## Step 4 — Install your template
-
-**4a. Create your template directory**
-
-```
-packages/core/src/templates/[your-template-id]/
-  content.ts       ← paste the generated file here
-  index.ts         ← re-export (copy from _starter/index.ts)
-```
-
-**4b. Add your questions to questions.ts**
-
-> **Note:** This is a temporary manual step. A future release will move questions into `content.ts` automatically.
-
-Open `apps/web/src/lib/questions.ts`. Add:
-
-1. Your sections to the `sections` array (after any existing sections)
-2. Your questions to the `questions` array
-
-The file is well-commented — follow the existing pattern exactly. Each diagnostic question needs a `pillarId` matching your pillar IDs. Context questions should not have a `pillarId`.
-
-**4c. Register your template**
-
-Open `apps/web/src/lib/active-template.ts`. Add your template to the registry:
-
-```typescript
-import { myTemplateContent } from "@scorekit/core/templates/[your-id]/content";
-
-const TEMPLATES = {
-  "ai-readiness": aiReadinessContent,
-  "[your-id]": myTemplateContent,   // ← add this line
-};
-```
-
-**4d. Set your environment variable**
-
-In your Vercel project (or `.env.local` for local dev):
-
-```
-SCOREKIT_TEMPLATE_ID=[your-id]
-NEXT_PUBLIC_SCOREKIT_TEMPLATE_ID=[your-id]
-```
-
-## Step 4e — Set your privacy policy URL ⚠️
-
-> **This step is required before going live with real users.**
-
-Open your `content.ts` file and set `legal.privacyPolicyUrl` to the full URL of your privacy policy:
-
-```typescript
-legal: {
-  privacyPolicyUrl: "https://yourdomain.com/privacy",
-}
-```
-
-**Why this matters:** ScoreKit collects personal data (name, email, company). A required consent checkbox is built into the email gate and cannot be disabled — respondents must tick it before submitting. The checkbox links to your privacy policy URL, and every webhook payload includes a timestamped consent record (`consent_given`, `consent_timestamp`, `privacy_policy_url`).
-
-Your privacy policy must cover:
-- That you collect name, email, company, and assessment responses
-- That you'll email them their report
-- How long you retain their data (ScoreKit stores reports for 1 year)
-- Your contact details for data requests
-
-If you don't have a privacy policy yet, draft one before launch. A simple, plain-English policy is better than none.
-
-## Step 5 — Deploy
-
-Push to `main`. Vercel builds and deploys automatically.
-
----
-
-## ⚠️ Your content.ts drives the PDF — get it right
-
-**This is the most important thing to understand as a template author.**
-
-When a respondent completes your quiz, ScoreKit generates a branded PDF report that is:
-1. Emailed to them automatically (as an attachment)
-2. Available for download on the report page
-
-**Every piece of text in that PDF comes from your `content.ts` file.** If a field is wrong, missing, or placeholder, the PDF your leads receive will contain that broken content. There is no separate "PDF config" — the same `content.ts` fields power both the web report and the PDF.
-
-The fields that matter most for PDF quality:
-
-| Field | What goes wrong if it's bad |
-|-------|---------------------------|
-| `bandIntros` | The hero section shows a nonsensical headline and intro for the respondent's score band |
-| `pillarLabels` | Every pillar name throughout the entire PDF is wrong |
-| `pillarInsights` | The "Insights & Recommendations" page shows incorrect or placeholder diagnostic text |
-| `recommendations` | The actionable advice cards show placeholder or irrelevant recommendations |
-| `nextSteps` | The "Next Steps" section on page 1 shows meaningless actions |
-| `cta` | The call-to-action blocks (page 1, page 3, final page) show wrong headline/button text or link to the wrong URL |
-| `brand.colors` | The entire PDF uses wrong colours — headers, accent stripes, chips, CTA buttons |
-| `brand.logo.light` | The logo in the PDF header is missing (must be `.png` — pdfkit cannot render SVG) |
-
-**Before you go live**, generate a test PDF and review every page. Use the test script:
+From the repository root, run the following commands.
 
 ```bash
-node apps/web/scripts/test-pdf.mjs
+pnpm install --frozen-lockfile
+pnpm --filter web test src/lib/questions/garden-check.test.tsx
 ```
 
-This generates a PDF from the test fixture without needing to complete the quiz. See `docs/05-open-source/PDF-RENDERER.md` for full PDF architecture details.
+The [Clover Club test](../../apps/web/src/lib/questions/garden-check.test.tsx) registers `garden-check` only inside Vitest. It scores two answers (2 and 5) and displays a third, unscored answer ("Basil"). The web report and in-memory PDF both show **Clover Club garden report**, **70%** and **Your garden is flourishing**. The normal selector rejects `garden-check`.
 
----
+## 2. Copy the content and questions
 
-## Reference files
+Use a different ID for your own template. This example uses `allotment-check`.
 
-| File | Purpose |
-|------|---------|
-| [`01-quiz-design-prompt.md`](./01-quiz-design-prompt.md) | AI prompt to design your quiz from scratch |
-| [`02-worksheet.md`](./02-worksheet.md) | Structured fill-in questionnaire |
-| [`03-template-generation-prompt.md`](./03-template-generation-prompt.md) | AI prompt to generate your content.ts |
-| [`04-instrument-design-standard.md`](./04-instrument-design-standard.md) | The shared instrument grammar every template follows (options, bands, anchors, length, bias) — read before Step 1 |
-| [`packages/core/src/templates/_starter/content.ts`](../../packages/core/src/templates/_starter/content.ts) | Heavily commented starter file — use as reference |
-| [`packages/core/src/templates/ai-readiness/content.ts`](../../packages/core/src/templates/ai-readiness/content.ts) | Live example (the AI Readiness quiz) |
+```bash
+mkdir -p packages/core/src/templates/allotment-check
+cp apps/web/src/test/garden-check/content.ts packages/core/src/templates/allotment-check/content.ts
+cp apps/web/src/test/garden-check/questions.ts apps/web/src/lib/questions/allotment-check.ts
+```
 
----
+In the **copied** `content.ts`, set `meta.templateId` to `"allotment-check"` and rename `gardenCheckContent` to `allotmentCheckContent`. Leave the rest intact for the first run.
 
-## Questions?
+| File | What to edit for your assessment |
+|---|---|
+| [Example content](../../apps/web/src/test/garden-check/content.ts) | Set the version, landing copy, brand, report headings, score bands, insights, recommendations, next steps, links and privacy policy. |
+| [Example questions](../../apps/web/src/test/garden-check/questions.ts) | Export `sections: Section[]` in display order and `questions: Question[]`. List each question ID exactly once in a section's `questionIds`. |
 
-If you're unsure what a field does, check the `_starter/content.ts` file — every field has a `// WHAT THIS DOES:` comment and an example.
+## 3. Register the same ID in both places
+
+In [packages/core/src/templates/index.ts](../../packages/core/src/templates/index.ts), add the import and the entry inside the existing `templates` object. Keep the existing entries and `as const`.
+
+```ts
+import { allotmentCheckContent } from "./allotment-check/content";
+
+// Inside templates
+"allotment-check": allotmentCheckContent,
+```
+
+In [apps/web/src/lib/questions/registry.ts](../../apps/web/src/lib/questions/registry.ts), add the import and entry inside `questionSets`. Keep the `satisfies Record<TemplateId, QuestionSet>` check.
+
+```ts
+import * as allotmentCheck from "./allotment-check";
+
+// Inside questionSets
+"allotment-check": allotmentCheck,
+```
+
+TypeScript checks both lists against the IDs in core. [Validation](../../apps/web/src/lib/questions/validate.ts) also checks every pair when the app loads, including inactive templates. If a check fails, fix the named template before continuing.
+
+- Use unique section and question IDs. A scored section has `type: "pillar"`. Each diagnostic question needs that section ID as its `pillarId` and five labelled radio options valued 1 through 5 in order. Put unscored questions in a `context` section and omit `pillarId`.
+- Use each pillar ID once in `pillarLabels`, `pillarInsights` and `recommendations`. Provide `low`, `medium` and `high` insights for every pillar.
+- Give new templates five adjacent bands spanning 0–100. Each band's `name` must match a `bandIntros` key exactly. A lower bound counts towards the band that starts there. The final band includes 100. Only the original readiness assessment uses the four-band default.
+
+## 4. Verify the new assessment
+
+Run the checks from the repository root with the default environment.
+
+```bash
+pnpm typecheck
+pnpm --filter web test src/lib/questions src/lib/active-template.test.ts
+```
+
+To test the new registration end to end, copy `garden-check.test.tsx` beside it as `allotment-check.test.tsx`. Remove the two data mocks for `@scorekit/core` and `./registry`, keep the navigation mock and change both `vi.stubEnv` values to `allotment-check`. Run `pnpm --filter web test src/lib/questions/allotment-check.test.tsx`. It should reproduce the same score, headings and answer labels using the newly registered files. Adapt the sample answers and expectations as you change the content.
+
+For a browser preview, start a local demo with both selectors set before Next.js starts. Leave storage and provider credentials unset.
+
+```bash
+SCOREKIT_DEMO=1 SCOREKIT_TEMPLATE_ID=allotment-check NEXT_PUBLIC_SCOREKIT_TEMPLATE_ID=allotment-check pnpm --filter web dev --hostname 127.0.0.1
+```
+
+Open the local URL shown in the terminal. Select the second watering option and fifth growth option, then enter "Basil". Check the web report and download the PDF. Review page breaks, colours, copy and links. The example uses a web icon only. For a PDF logo, provide your own PNG under `apps/web/public/` and set `brand.logo.dark` or its fallback `brand.logo.light`. See the [PDF guide](../05-open-source/PDF-RENDERER.md).
+
+The public selector is compiled into the browser bundle. Restart development or rebuild after changing it. Empty and unset selectors both mean `ai-readiness`. Different effective IDs or an unregistered ID stop selection.
+
+## 5. Design and review your own instrument
+
+Read the [instrument design standard](./04-instrument-design-standard.md). The [design prompt](./01-quiz-design-prompt.md), [worksheet](./02-worksheet.md) and [generation prompt](./03-template-generation-prompt.md) are optional drafting aids. Review generated text and every marked assumption before use.
+
+Check which totals actually reach each band. On this scale the lowest complete score is 20%, because each question contributes at least one point out of five. The overall percentage weights questions equally. A pillar with more questions contributes more to the total. Review any change to a published instrument's scoring, version and treatment of earlier reports with its owner.
+
+Before collecting responses, replace the example links and branding. Set `legal.privacyPolicyUrl` to your own published policy and review the consent wording, actual data flows, retention and contact details. Run `pnpm typecheck`, `pnpm test` and `pnpm build` with the default environment and review the new template separately using your synthetic test.

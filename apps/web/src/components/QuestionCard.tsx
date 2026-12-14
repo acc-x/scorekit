@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState, type Ref } from "react";
 import type {
   Question,
-  DiagnosticQuestion,
   ContextQuestion,
-  ScoredOption,
-  ChoiceOption,
+  DiagnosticQuestion,
   UnscoredOption,
 } from "@scorekit/core";
 
@@ -24,79 +22,61 @@ interface QuestionCardProps {
   onAnswer: (answer: AnswerValue) => void;
   value?: number | string | string[];
   pillarName?: string;
-}
-
-// =============================================================================
-// Type Guards
-// =============================================================================
-
-function isScoredOption(opt: ScoredOption | ChoiceOption | UnscoredOption): opt is ScoredOption {
-  return 'value' in opt && typeof opt.value === 'number';
-}
-
-function isChoiceOption(opt: ScoredOption | ChoiceOption | UnscoredOption): opt is ChoiceOption {
-  return 'id' in opt && 'insight' in opt;
+  headingRef?: Ref<HTMLHeadingElement>;
+  progressId?: string;
 }
 
 // =============================================================================
 // Input Components
 // =============================================================================
 
-function RadioInput({
-  options,
+function SingleChoiceInput({
+  question,
+  labelledBy,
   selectedValue,
   onSelect,
 }: {
-  options: ScoredOption[];
-  selectedValue?: number;
-  onSelect: (value: number) => void;
+  question: DiagnosticQuestion;
+  labelledBy: string;
+  selectedValue?: AnswerValue["value"];
+  onSelect: (value: number | string) => void;
 }) {
   return (
-    <div className="space-y-3">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          onClick={() => onSelect(option.value)}
-          className={`w-full text-left px-4 py-3 sm:px-5 sm:py-4 rounded-lg border-2 transition-all duration-150 ${
-            selectedValue === option.value
-              ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text-on-light)]"
-              : "border-[var(--color-border)] bg-[var(--color-bg-surface)] hover:border-[var(--color-primary)]/50 text-[var(--color-text-on-light-secondary)]"
-          }`}
-        >
-          <span className="font-medium">{option.label}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function ChoiceInput({
-  options,
-  selectedValue,
-  onSelect,
-}: {
-  options: ChoiceOption[];
-  selectedValue?: string;
-  onSelect: (value: string) => void;
-}) {
-  return (
-    <div className="grid grid-cols-2 gap-4">
-      {options.map((option) => (
-        <button
-          key={option.id}
-          onClick={() => onSelect(option.id)}
-          className={`text-left px-5 py-6 rounded-lg border-2 transition-all duration-150 ${
-            selectedValue === option.id
-              ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text-on-light)]"
-              : "border-[var(--color-border)] bg-[var(--color-bg-surface)] hover:border-[var(--color-primary)]/50 text-[var(--color-text-on-light-secondary)]"
-          }`}
-        >
-          <div className="text-xs font-bold text-gray-400 mb-2">
-            Option {option.id.toUpperCase()}
-          </div>
-          <span className="font-medium">{option.label}</span>
-        </button>
-      ))}
+    <div
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      aria-required={question.required !== false}
+      className={question.inputType === "choice" ? "grid sm:grid-cols-2 gap-4" : "space-y-3"}
+    >
+      {question.options.map((option) => {
+        const value = "value" in option ? option.value : option.id;
+        const checked = selectedValue === value;
+        return (
+          <label
+            key={value}
+            className={`flex gap-3 cursor-pointer px-4 py-3 sm:px-5 sm:py-4 rounded-lg border-2 transition-colors duration-150 ${
+              checked
+                ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text-on-light)]"
+                : "border-[var(--color-border)] bg-[var(--color-bg-surface)] hover:border-[var(--color-primary)]/50 text-[var(--color-text-on-light-secondary)]"
+            }`}
+          >
+            <input
+              className="mt-1 w-4 h-4 shrink-0"
+              type="radio"
+              name={labelledBy}
+              value={value}
+              checked={checked}
+              onChange={() => onSelect(value)}
+            />
+            <span className="font-medium">
+              {"id" in option && (
+                <span className="block text-xs font-bold mb-2">Option {option.id.toUpperCase()}</span>
+              )}
+              {option.label}
+            </span>
+          </label>
+        );
+      })}
     </div>
   );
 }
@@ -105,13 +85,16 @@ function SelectInput({
   options,
   selectedValue,
   onSelect,
+  labelledBy,
 }: {
+  labelledBy: string;
   options: UnscoredOption[];
   selectedValue?: string;
   onSelect: (value: string) => void;
 }) {
   return (
     <select
+      aria-labelledby={labelledBy}
       value={selectedValue || ""}
       onChange={(e) => onSelect(e.target.value)}
       className="w-full px-4 py-3 rounded-lg border-2 border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-on-light)] focus:border-[var(--color-primary)] focus:outline-none"
@@ -130,7 +113,9 @@ function MultiSelectInput({
   options,
   selectedValues,
   onSelect,
+  labelledBy,
 }: {
+  labelledBy: string;
   options: UnscoredOption[];
   selectedValues: string[];
   onSelect: (values: string[]) => void;
@@ -144,7 +129,7 @@ function MultiSelectInput({
   };
 
   return (
-    <div className="space-y-3">
+    <div role="group" aria-labelledby={labelledBy} className="space-y-3">
       {options.map((option) => (
         <label
           key={option.id}
@@ -171,19 +156,14 @@ function NumberInput({
   config,
   value,
   onChange,
+  labelledBy,
 }: {
+  labelledBy: string;
   config?: ContextQuestion["numberConfig"];
   value?: number;
-  onChange: (value: number) => void;
+  onChange: (value: number | "") => void;
 }) {
   const [localValue, setLocalValue] = useState(value?.toString() || "");
-
-  const handleBlur = () => {
-    const num = parseFloat(localValue);
-    if (!isNaN(num)) {
-      onChange(num);
-    }
-  };
 
   return (
     <div className="flex items-center gap-2">
@@ -192,9 +172,13 @@ function NumberInput({
       )}
       <input
         type="number"
+        aria-labelledby={labelledBy}
         value={localValue}
-        onChange={(e) => setLocalValue(e.target.value)}
-        onBlur={handleBlur}
+        onChange={(e) => {
+          const { value, valueAsNumber, validity } = e.target;
+          setLocalValue(value);
+          onChange(validity.valid && Number.isFinite(valueAsNumber) ? valueAsNumber : "");
+        }}
         min={config?.min}
         max={config?.max}
         step={config?.step}
@@ -212,7 +196,9 @@ function TextInput({
   value,
   onChange,
   placeholder,
+  labelledBy,
 }: {
+  labelledBy: string;
   value?: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -223,6 +209,7 @@ function TextInput({
 
   return (
     <textarea
+      aria-labelledby={labelledBy}
       value={value || ""}
       onChange={handleChange}
       placeholder={placeholder || "Type your answer..."}
@@ -241,43 +228,36 @@ export function QuestionCard({
   onAnswer,
   value,
   pillarName,
+  headingRef,
+  progressId,
 }: QuestionCardProps) {
+  const headingId = useId();
+  const helpId = useId();
   const handleAnswer = (answerValue: number | string | string[]) => {
     onAnswer({ questionId: question.id, value: answerValue });
   };
 
   const renderInput = () => {
     if (question.category === "diagnostic") {
-      const dq = question as DiagnosticQuestion;
-      
-      if (dq.inputType === "radio" && dq.options.length > 0 && isScoredOption(dq.options[0])) {
-        return (
-          <RadioInput
-            options={dq.options as ScoredOption[]}
-            selectedValue={value as number | undefined}
-            onSelect={handleAnswer}
-          />
-        );
-      }
-      
-      if (dq.inputType === "choice" && dq.options.length > 0 && isChoiceOption(dq.options[0])) {
-        return (
-          <ChoiceInput
-            options={dq.options as ChoiceOption[]}
-            selectedValue={value as string | undefined}
-            onSelect={handleAnswer}
-          />
-        );
-      }
+      return (
+        <SingleChoiceInput
+          question={question}
+          labelledBy={headingId}
+          selectedValue={value}
+          onSelect={handleAnswer}
+        />
+      );
     }
 
     if (question.category === "context") {
       const cq = question as ContextQuestion;
 
       switch (cq.inputType) {
+        case "radio":
         case "select":
           return (
             <SelectInput
+              labelledBy={headingId}
               options={cq.options || []}
               selectedValue={value as string | undefined}
               onSelect={handleAnswer}
@@ -287,6 +267,7 @@ export function QuestionCard({
         case "multi-select":
           return (
             <MultiSelectInput
+              labelledBy={headingId}
               options={cq.options || []}
               selectedValues={(value as string[]) || []}
               onSelect={handleAnswer}
@@ -297,6 +278,7 @@ export function QuestionCard({
         case "range":
           return (
             <NumberInput
+              labelledBy={headingId}
               config={cq.numberConfig}
               value={value as number | undefined}
               onChange={handleAnswer}
@@ -306,22 +288,11 @@ export function QuestionCard({
         case "text":
           return (
             <TextInput
+              labelledBy={headingId}
               value={value as string | undefined}
               onChange={handleAnswer}
             />
           );
-
-        case "radio":
-          if (cq.options) {
-            return (
-              <SelectInput
-                options={cq.options}
-                selectedValue={value as string | undefined}
-                onSelect={handleAnswer}
-              />
-            );
-          }
-          break;
       }
     }
 
@@ -335,11 +306,17 @@ export function QuestionCard({
           {pillarName}
         </div>
       )}
-      <h2 className="section-heading mb-2">
+      <h2
+        id={headingId}
+        ref={headingRef}
+        tabIndex={-1}
+        aria-describedby={[progressId, question.helpText && helpId].filter(Boolean).join(" ") || undefined}
+        className="section-heading mb-2"
+      >
         {question.text}
       </h2>
       {question.helpText && (
-        <p className="muted-text mb-6">{question.helpText}</p>
+        <p id={helpId} className="muted-text mb-6">{question.helpText}</p>
       )}
       {!question.helpText && <div className="mb-6" />}
       {renderInput()}

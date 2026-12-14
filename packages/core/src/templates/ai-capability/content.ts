@@ -313,6 +313,7 @@ export const aiCapabilityContent: TemplateContent = {
   ],
 
   cta: {
+    summaryHeadline: "Discuss your results",
     headline: "Want to accelerate your AI capability?",
     body: "Accelerator X helps individuals and teams build their AI skills. Book a conversation to discuss your results and decide what to practise next.",
     buttonText: "Book a conversation",

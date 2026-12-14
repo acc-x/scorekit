@@ -3,6 +3,7 @@
   "token": "dev-fixture-001",
   "createdAt": "2026-03-16T10:00:00.000Z",
   "templateId": "ai-readiness",
+  "templateVersion": "1.0.0",
   "lead": {
     "email": "sarah.mitchell@example.com",
     "name": "Sarah Mitchell",
@@ -14,13 +15,13 @@
     "total": 65,
     "max": 120,
     "percentage": 54,
-    "band": "Progressing",
+    "band": "Emerging",
     "pillarScores": {
       "leadership": 4.0,
       "data": 1.8,
       "people": 2.4,
       "process": 3.0,
-      "culture": 2.25
+      "culture": 2.3
     }
   },
   "answers": {
@@ -28,7 +29,7 @@
     "ctx-employees": "51-200",
     "ctx-industry": "professional",
     "ctx-trigger": ["efficiency", "competitive"],
-    "ctx-pain": "We're losing competitive advantage as other firms adopt AI tools faster than we are.",
+    "ctx-pain": ["skills", "strategy"],
     "ctx-aspiration": "A clear, practical roadmap for AI adoption that the whole leadership team can rally behind.",
     "lead-1": 5,
     "lead-2": 4,

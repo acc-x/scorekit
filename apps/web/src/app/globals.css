@@ -121,3 +121,30 @@ body {
   background-blend-mode: soft-light;
   background-size: 200px 200px;
 }
+
+/* Keep keyboard focus visible on the whole answer card and each new heading. */
+.quiz-flow :is(h2, button, select, textarea, input[type="number"]):focus-visible,
+.quiz-flow label:has(input:focus-visible) {
+  outline: 2px solid var(--color-text-on-light);
+  outline-offset: 3px;
+}
+
+/* At high zoom, let the document scroll instead of trapping a small question
+   area between two fixed bars. */
+@media (max-height: 34rem) {
+  .quiz-flow .flow-panel {
+    height: auto;
+    max-height: none;
+  }
+
+  .quiz-flow .flow-panel-header {
+    position: static;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quiz-flow * {
+    transition: none;
+    transform: none;
+  }
+}

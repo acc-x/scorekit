@@ -28,7 +28,7 @@ It takes a `ReportRecord` (the stored report — scores, answers, lead info) and
 | `POST /api/report/pdf` | User clicks "Download PDF" on the report page | Binary PDF (`application/pdf`) streamed as a file download |
 | `POST /api/report/email` | Automatically after the user submits the email gate form | PDF buffer is base64-encoded and attached to the Brevo email |
 
-Both call the same `renderPdf()` function. The PDF a user downloads is identical to the one emailed to them.
+Both routes call `renderPdf()`. For the same report and template, they use the same content and layout.
 
 ---
 
@@ -36,28 +36,24 @@ Both call the same `renderPdf()` function. The PDF a user downloads is identical
 
 ### Page 1 — Executive Snapshot
 
-`renderPage1ExecutiveSnapshot(doc, report, theme)`
+`renderPage1ExecutiveSnapshot(doc, model, theme)`
 
 **Layout (top to bottom):**
 1. **Header bar** — logo (top-left), template name, lead name + company, "Executive snapshot" label
 2. **Hero card** — overall score (large %, left column), band label pill, band headline + intro text (right column)
 3. **Two-column grid:**
    - Left: "Where to focus" — highest and lowest scores when distinct, plus one practical first step
-   - Right: "Readiness by pillar" — colour-coded bar chart for each pillar (label, score, filled bar)
+   - The right column uses the template’s area heading and displays a colour-coded bar chart.
 4. **CTA block** — branded panel, headline, body text, and a compact rounded button with hyperlink
 
-**Data sources:**
-- `report.result.percentage` — overall score
-- `report.result.band` — band label (e.g. "Progressing")
-- `report.result.pillarScores` — per-pillar scores
-- `aiReadinessContent.bandIntros[band]` — headline + intro text for the band ⚠️ see note below
-- `aiReadinessContent.recommendations` — first action for the lowest-scoring area ⚠️
-- `aiReadinessContent.pillarLabels` — human-readable pillar names ⚠️
-- `aiReadinessContent.cta` — CTA headline, body, button text ⚠️
+The renderer draws the stored percentage and band from `model.result`,
+the explanation from `model.band` and the area chart from `model.scores`.
+If there is a single lowest score, `model.priority.recommendation` supplies
+the first action. The card links to `model.cta.url` if it is configured. For the first card, an optional `cta.summaryHeadline` overrides the usual headline.
 
 ### Page 2+ — Insights & Recommendations
 
-`renderPage2InsightsAndRecommendations(doc, report, theme)`
+`renderPage2InsightsAndRecommendations(doc, model, theme)`
 
 **Layout:**
 1. **Header bar** — "Insights and recommendations" title, subtitle and wordmark
@@ -74,15 +70,13 @@ Pagination: focus cards use relative-offset-then-absolute-position pattern to av
 
 **Level mapping:** `score ≤ 2.2 → "low"`, `≤ 3.6 → "medium"`, `> 3.6 → "high"`
 
-**Data sources:**
-- `aiReadinessContent.pillarInsights[pillarId][level]` — `{ title, insight }` ⚠️
-- `aiReadinessContent.recommendations[pillarId]` — `{ headline, action }` ⚠️
-- `aiReadinessContent.pillarLabels` ⚠️
-- `aiReadinessContent.cta` ⚠️
+The strength card uses `model.strength` only for a distinct highest score above low. Each of the three entries in
+`model.focus` carries its label, score, level, insight and recommendation.
+Smaller templates can have fewer than three entries.
 
 ### Answer Appendix (multi-page)
 
-`renderPage3AnswerAppendix(doc, theme, mappedAnswersByPillar, pillarScores)`
+`renderPage3AnswerAppendix(doc, theme, model)`
 
 **Layout:**
 - Header bar — "Answer appendix" title, subtitle and wordmark
@@ -93,7 +87,7 @@ Pagination: focus cards use relative-offset-then-absolute-position pattern to av
 
 ### Final CTA
 
-`renderFinalCta(doc, theme, cursorY)`
+`renderFinalCta(doc, theme, cta, cursorY)`
 
 Appended after the last answer appendix content: a branded booking panel with headline, body text and centred button. The closing bar keeps the online report link separate from the booking CTA.
 
@@ -102,7 +96,7 @@ Appended after the last answer appendix content: a branded booking panel with he
 `drawGlobalFooters(doc, theme, reportUrl)`
 
 Drawn on **every page** after all content is rendered (uses pdfkit's `bufferPages` + `switchToPage` API). Each footer includes:
-- Slim dark bar with the wordmark and underlined "View full report online" link on the left
+- Slim dark bar with the wordmark and underlined "View full report online" link on the left for persistent reports
 - Right: page number ("1 / 6")
 
 **pdfkit footer gotchas** (documented here because they are non-obvious and easy to reintroduce):
@@ -110,11 +104,6 @@ Drawn on **every page** after all content is rendered (uses pdfkit's `bufferPage
 - Never use `continued: true` after `switchToPage()` — it spawns overflow pages
 - Never call `widthOfString()` after `switchToPage()` — it returns NaN
 - All text calls must use `lineBreak: false`
-
-**Data sources:**
-- `mapAnswersToPillars()` from `@scorekit/core` — maps raw answers to pillar groups with display labels
-- `aiReadinessContent.pillarLabels` ⚠️
-- `report.answers` — the raw answer values stored at form submission
 
 ---
 
@@ -145,42 +134,80 @@ All page renderers use this theme for every colour. The AX templates share PDF-s
 
 ---
 
-## ✅ Resolved: PDF renders the active template's content
+## Instrument compatibility
 
-**Current state (resolved in #14):** `route.ts` and `theme.ts` resolve copy and
-theme from the active template via `getActiveTemplateContent()`:
+Set `SCOREKIT_TEMPLATE_ID` and `NEXT_PUBLIC_SCOREKIT_TEMPLATE_ID` to the same
+template. The first selects content on the server and the second selects the
+quiz questions. Both default to `ai-readiness`.
 
-```typescript
-import { getActiveTemplateContent } from "@/lib/active-template";
-const content = getActiveTemplateContent(); // reads SCOREKIT_TEMPLATE_ID
-```
+The create route stamps the server's `meta.version` as `templateVersion` when
+scoring a new report. The page, download and email check the template ID,
+edition and availability of the stored band and pillar copy through
+`apps/web/src/lib/report-version.ts`. Incompatible records stay on the
+server. The download and email endpoints return HTTP 409 in this case. The
+email route checks compatibility before claiming a send. A missing record
+still returns 404 from email, and a storage outage returns 503.
 
-All copy inside the PDF — band intros, pillar labels, pillar insights,
-recommendations, next steps, CTA — and the theme colours now follow whichever
-template is active. This is safe because both files are server-side only
-(`export const runtime = "nodejs"`), and `getActiveTemplateContent()` reads the
-server-only `SCOREKIT_TEMPLATE_ID` env var. Default resolves to ai-readiness, so
-existing AI Readiness PDFs are unchanged.
+| Stored report | Supported copy |
+| --- | --- |
+| Explicit version | Only the same template ID and version |
+| Unversioned readiness meeting the conditions below | Readiness 1.0.0 |
+| Ambiguous unversioned readiness on the readiness site | Valid saved numbers only |
+| Unversioned capability with a numeric `safe-3` answer and maximum of 65 | Capability 1.1.0 |
+| Other unversioned report | Unavailable |
 
-> **Deployment note:** a non-readiness template needs **both** `SCOREKIT_TEMPLATE_ID`
-> (server: report content + PDF) **and** `NEXT_PUBLIC_SCOREKIT_TEMPLATE_ID`
-> (client: which question set the quiz renders) set to the same value.
+Readiness reused the same 24 scored question IDs during the April 2026
+rewrites. For example, `process-2` switched from tools in use to governance.
+The answers and 120-point maximum alone cannot identify the wording.
 
-`buildPseudoTemplate()` (below) still derives pillar structure from the active
-question set rather than from `content.pillars`; that broader "pillars in
-content" refactor remains future work, but it no longer blocks per-template PDF
-copy.
+For unversioned readiness, full reports require a maximum of 120 and a
+server-generated UTC `createdAt` timestamp in `toISOString()` format on
+or after 3 December 2026 at 10:55:19 UTC. That is when commit `3d221f3`
+revised the band explanations. This cutoff is an assumption based on
+repository history. The actual deployment date may vary by site. A retired
+role (`individual`) or employee range (`500+`, `501-1500`, `1500+`) also
+prevents using the new labels, regardless of date.
+
+When the edition is ambiguous, the original readiness site can still show
+the saved percentage, total, maximum and five-point scores by original
+pillar ID. It omits personal details, answers, band, narrative and delivery
+controls. Other sites cannot display those numbers. Both sample fixtures
+declare their editions explicitly, independent of their example dates.
+
+Capability 1.0 asked a different question under `craft-2` and had no
+`safe-3`. Applying 1.1 answer labels to it would change what the person
+said. There is no archive of earlier editions in this renderer. Reading a
+report never re-scores or rewrites it. A retry of an existing submission
+must match the original edition.
+
+When changing an instrument's questions, scoring interpretation or explanatory
+copy, bump `meta.version` and add the edition to `report-version.test.ts`.
+That test fingerprints the questions and report interpretation. Keep the
+legacy mapping fixed. Before deploying a new edition, plan how to retain
+access to the previous one or those links will show an unavailable message.
+
+The download endpoint accepts the existing `{token, report}` payload. Its
+compatibility check does not authenticate that payload. The email route
+always loads its own stored record and recipient by token.
 
 ---
 
-## `buildPseudoTemplate()` — the answer mapping shim
+## Shared web and PDF model
 
-The answer appendix uses `mapAnswersToPillars()` from `@scorekit/core`, which needs a `Template`-shaped object to map question IDs to pillar groups and resolve display labels. Since the full Template type is richer than what's in `content.ts` today, `buildPseudoTemplate()` constructs a minimal conforming object from:
+`apps/web/src/lib/report-model.ts` exports the pure function
+`projectReport(report, content, questionSet)`. Both `ReportView` and
+`renderPdf` call it. It returns `null` for an unsupported record.
 
-- `aiReadinessContent.meta` — template id, name, version ⚠️ hardcoded
-- `sections` and `getQuestionsForSection()` from `apps/web/src/lib/questions.ts` — pillar + question definitions ⚠️ hardcoded to questions.ts
+The projection orders scores by `pillarLabels`, ranks them by stored value
+and resolves copy with `scoreLevelForPillar()`. Ties retain template order.
+Only distinct extremes receive the highest and lowest labels on page one.
 
-Once Part 2 is complete (questions moved into template package), `buildPseudoTemplate()` can be replaced with a direct call to the template content.
+For the appendix, the projection assigns each question to its flow section
+and calls `mapAnswersToPillars()` from `@scorekit/core`. This preserves
+the question's input type and option labels, including unscored context.
+Both renderers receive `scoredPillars` and `contextPillars`. Only the PDF
+drawing step applies PDF punctuation to template copy. It preserves
+respondents' free text.
 
 ---
 
@@ -192,12 +219,13 @@ For the PDF to render correctly with your template, your `content.ts` must inclu
 |-------|---------|-------|
 | `brand.colors` | Theme (all pages) | See `PdfTheme` type — needs primary, secondary, accent, text, mutedText, background, surface |
 | `brand.logo.dark` (or `.light` fallback) | Theme (header logo) | Must resolve to a `.png` file under `apps/web/public/` |
-| `meta.templateName` | Page 1 header | Displayed as the report title |
+| `meta.templateId` and `meta.version` | All pages | Must match the stored instrument |
+| `meta.reportTitle` | Page 1 header | Defaults to `meta.templateName` |
 | `pillarLabels` | All pages | `{ [pillarId]: "Human Name" }` |
 | `bandIntros` | Page 1 hero | `{ [bandLabel]: { headline, intro } }` — one entry per band |
-| `nextSteps` | Page 1 | Array of `{ title, description }` — first 3 are used |
+| `nextSteps` | Web report | The PDF draws the recommendation for the lowest score instead |
 | `pillarInsights` | Page 2 | `{ [pillarId]: { low: { title, insight }, medium: {...}, high: {...} } }` |
-| `recommendations` | Page 2 | `{ [pillarId]: { headline, action } }` |
+| `recommendations` | Pages 1 and 2 | `{ [pillarId]: { headline, action } }` |
 | `cta` | Pages 1, 2, and final page | `{ headline, body, buttonText, url }` |
 
 These are read from the **active** template's content (resolved via `getActiveTemplateContent()`), so a registered template's copy appears in its PDF as long as `SCOREKIT_TEMPLATE_ID` (and its `NEXT_PUBLIC_` twin) are set.
@@ -210,7 +238,7 @@ These are read from the **active** template's content (resolved via `getActiveTe
 |---------------------------------|---------------|
 | All colours | Page dimensions (A4) |
 | Logo | Margin sizes (48pt) |
-| All copy (headlines, insights, next steps, CTA) | Font family (Helvetica/Helvetica-Bold — pdfkit built-in) |
+| Band headlines, insights, recommendations and CTA | Font family (Helvetica/Helvetica-Bold — pdfkit built-in) |
 | Pillar order (driven by `pillarLabels` key order) | Multi-page structure (exec → insights → appendix → CTA) |
 | Band names and thresholds | Layout grid (two-column on page 1) |
 | | Global footer on every page (report URL + page numbers) |
@@ -230,7 +258,13 @@ PORT=3001 node apps/web/scripts/test-pdf.mjs # if dev server is on a different p
 
 Output: `apps/web/test-output.pdf` (git-ignored). On macOS, it opens in Preview automatically.
 
-The test fixture is at `apps/web/test-fixtures/report.json` — a complete `ReportRecord` with all pillar scores, answers, and lead info. Edit it to test different score bands or edge cases.
+The default fixture is `apps/web/test-fixtures/report.json`. For capability,
+restart the server with both template variables set to `ai-capability` and run
+`FIXTURE=test-fixtures/report-ai-capability.json node apps/web/scripts/test-pdf.mjs`.
+The opposite fixture on either server should return HTTP 409. Inspect the
+matched file after each run because the script reuses the output path.
+Use synthetic overrides in tests for edge cases so the committed fixtures stay
+consistent with the scorer.
 
 **Always regenerate and review the PDF after any change to:**
 - `route.ts` or `theme.ts` (layout/rendering code)
@@ -246,6 +280,8 @@ apps/web/src/app/api/report/pdf/
   route.ts     — renderPdf(), page renderers, POST handler
   theme.ts     — buildPdfTheme() — reads brand from template
 
+apps/web/src/lib/report-model.ts    — shared projection
+apps/web/src/lib/report-version.ts  — compatibility and legacy mapping
 apps/web/scripts/test-pdf.mjs       — PDF dev test script
 apps/web/test-fixtures/report.json  — test fixture (ReportRecord)
 ```

@@ -20,6 +20,8 @@ export interface ReportRecord {
   token: ReportToken;
   createdAt: string;
   templateId: string;
+  /** Absent on records stored before version stamping. */
+  templateVersion?: string;
   answers: Record<string, unknown>;
   result: ScoreResult;
   lead: Lead;
@@ -28,6 +30,7 @@ export interface ReportRecord {
 export interface CreateReportInput {
   submissionId?: string;
   templateId: string;
+  templateVersion?: string;
   answers: Record<string, unknown>;
   result: ScoreResult;
   lead: Lead;
