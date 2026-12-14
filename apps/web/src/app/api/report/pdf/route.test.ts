@@ -15,6 +15,7 @@ describe("POST /api/report/pdf", () => {
       token,
       createdAt: new Date("2025-01-01T00:00:00.000Z").toISOString(),
       templateId: "ai-readiness",
+      templateVersion: "1.0.0",
       answers: {},
       lead: {
         email: "jane@company.com",
@@ -78,7 +79,7 @@ describe("Executive snapshot", () => {
     const snapshot = await renderSnapshot(reportFixture.result.pillarScores);
     expect(snapshot.text).toEqual(expect.arrayContaining([
       "54%",
-      "Level: Progressing",
+      "Level: Emerging",
       "WHAT YOUR SCORE MEANS",
       "HIGHEST SCORE",
       "Leadership & vision · 4.0/5",
@@ -108,10 +109,12 @@ it("adds one linked closing bar and page number to every buffered page", async (
   const addPage = vi.spyOn(PDFDocument.prototype, "addPage");
 
   try {
+    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/quiz/aireadiness/");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://example.org/quiz/aireadiness/");
     await renderPdf(reportFixture);
     const pageCount = addPage.mock.calls.length;
     const reportLinks = link.mock.calls.filter(([, , , , url]) =>
-      typeof url === "string" && url.endsWith(`/report/${reportFixture.token}`),
+      url === `https://example.org/quiz/aireadiness/report/${reportFixture.token}`,
     );
     expect(pageCount).toBeGreaterThan(2);
     expect(reportLinks).toHaveLength(pageCount);
@@ -119,6 +122,7 @@ it("adds one linked closing bar and page number to every buffered page", async (
     expect(text.mock.calls.filter(([value]) => value === "View full report online")).toHaveLength(pageCount);
     expect(text.mock.calls.map(([value]) => value)).toContain(`${pageCount} / ${pageCount}`);
   } finally {
+    vi.unstubAllEnvs();
     text.mockRestore();
     link.mockRestore();
     addPage.mockRestore();

@@ -12,7 +12,11 @@ beforeEach(()=>{vi.resetAllMocks();store.createReport.mockResolvedValue({token:p
 describe('report creation',()=>{
  it('recalculates 24 answers at 3/5 as 72/120 and 60%, independent of browser scores',async()=>{
   expect((await POST(request())).status).toBe(200);
-  expect(store.createReport).toHaveBeenCalledWith(expect.objectContaining({result:{total:72,max:120,percentage:60,band:'Progressing',pillarScores:{leadership:3,data:3,people:3,process:3,culture:3}}}));
+  expect(store.createReport).toHaveBeenCalledWith(expect.objectContaining({templateVersion:'1.0.0',result:{total:72,max:120,percentage:60,band:'Progressing',pillarScores:{leadership:3,data:3,people:3,process:3,culture:3}}}));
+ });
+ it('rejects a stale client edition before scoring or writing', async () => {
+  expect((await POST(request({...payload, templateVersion:'0.9.0'}))).status).toBe(409);
+  expect(store.createReport).not.toHaveBeenCalled();
  });
  it.each([0,false,""])("rejects a non-UUID retry reference %s",async(submissionId)=>{
   expect((await POST(request({...payload,submissionId}))).status).toBe(400);expect(store.createReport).not.toHaveBeenCalled();

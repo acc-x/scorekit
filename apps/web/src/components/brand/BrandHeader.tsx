@@ -6,6 +6,7 @@
  */
 
 import Image from "next/image";
+import { assetUrl } from "@/lib/urls";
 import Link from "next/link";
 
 interface BrandHeaderProps {
@@ -38,7 +39,7 @@ export function BrandHeader({
           </Link>
         )}
         <Image
-          src={logoSrc}
+          src={assetUrl(logoSrc)}
           alt={logoAlt}
           height={logoHeight}
           width={logoHeight * 4}

@@ -1,174 +1,63 @@
 # ScoreKit
 
-**Multi-tenant quiz and assessment platform.** Build ScoreApp-style assessments with email capture, instant on-page reports, PDF delivery, and CRM integration — then deploy a separate branded instance for each client in ~15 minutes.
+Build a branded, explainable assessment. A respondent answers questions, sees a scored report in their browser and can download a PDF. Each deployment selects one instrument. Scores come from a deterministic calculation you can inspect and test.
 
-**Live demo:** [accelerator-x.ai/quiz/aireadiness](https://accelerator-x.ai/quiz/aireadiness) — Accelerator-X AI Readiness Assessment
+**Start here** · [Run a demo](#run-a-demo) · [Understand the scores](docs/03-engineering/SCORING-MODEL.md) · [Add an assessment](docs/06-template-authoring/README.md) · [Contribute](CONTRIBUTING.md) · [Deploy](docs/04-ops/DEPLOYMENT.md)
 
----
+## Run a demo
 
-## What it does
+Use Node 22 and pnpm 10.18.3. Install pnpm with `npm install --global pnpm@10.18.3` if your environment needs it. These commands assume a POSIX shell. Start in a fresh checkout with no provider configuration or local env files.
 
-A user completes a multi-step quiz → hits an email gate → gets an instant personalised report (on-page + PDF) → you get their lead in your CRM.
-
-```
-Landing → /quiz → /email gate → /report/[token]
-                      │
-                      ├─→ Upstash KV (report stored, shareable link, 1yr TTL)
-                      ├─→ Webhook → any automation tool → your CRM  [optional]
-                      └─→ Email provider (PDF report emailed to user)  [optional]
-```
-
----
-
-## Key features
-
-- **Template-driven** — all copy, brand, questions, and scoring live in one `content.ts` file per template. No code changes to launch a new brand.
-- **Multi-tenant** — one codebase, one Vercel project per client. `SCOREKIT_TEMPLATE_ID` env var selects the active template.
-- **Shareable reports** — stored server-side in Upstash KV. Links work across devices and browsers.
-- **PDF delivery** — server-side PDF generation via `pdfkit`, emailed as an attachment via your email provider of choice (Brevo, Resend, or any SMTP).
-- **CRM integration** — fire-and-forget webhook delivers the full quiz payload (lead + answers + scores) to any automation tool (n8n, Zapier, Make) or custom endpoint.
-- **Privacy & consent built in** — a required consent checkbox with a link to your privacy policy is built into the email gate and cannot be accidentally removed. Consent timestamp and policy URL are recorded in every webhook payload. Your privacy policy URL is configured per template in `content.ts` — each deployer supplies their own.
-- **Self-hostable** — Apache 2.0. All integrations are pluggable. localStorage fallback for local dev (no cloud accounts needed to run).
-
----
-
-## Quick start
-
-```bash
-git clone https://github.com/your-org/scorekit.git
+```sh
+git clone https://github.com/acc-x/scorekit.git
 cd scorekit
-pnpm install
-pnpm dev --filter=web
-# → http://localhost:3000
+pnpm install --frozen-lockfile
+SCOREKIT_DEMO=1 pnpm dev --hostname 127.0.0.1
 ```
 
-No cloud accounts needed. Reports fall back to browser localStorage in local dev; email delivery is silently skipped if `BREVO_API_KEY` is not set.
+Open [the local quiz](http://127.0.0.1:3000/quiz) on the port printed by Next. Use fictional answers. Complete the questions or use **Fill test data & submit** in development, then choose **View demo report**. Read the report, reload it and download the PDF. The demo uses a synthetic identity. It runs on loopback, with delivery, lead forwarding and measurement switched off. Reports stay in the development server's memory for up to 15 minutes. Stopping the process loses them. Never use real client data here.
 
----
+To try the individual instrument, stop the first server and run the following.
 
-## Deploy your own instance (~15 minutes)
+```sh
+SCOREKIT_DEMO=1 SCOREKIT_TEMPLATE_ID=ai-capability NEXT_PUBLIC_SCOREKIT_TEMPLATE_ID=ai-capability pnpm dev --hostname 127.0.0.1
+```
 
-Full step-by-step: **[docs/04-ops/DEPLOYMENT.md](docs/04-ops/DEPLOYMENT.md)**
-
-Accounts you'll need:
-
-| Service | What for | Cost |
+| Instrument | Questions | Example from the checked-in answers |
 |---|---|---|
-| [Vercel](https://vercel.com) | Hosting | Free |
-| [Upstash](https://upstash.com) | Serverless Redis (report storage) | Free tier |
-| Email provider | PDF report emailed to respondent | Brevo / Resend (both free tier) |
-| Webhook consumer | Lead + scores → your CRM | Optional (n8n, Zapier, Make, custom) |
+| Organisation readiness, default | 24 diagnostic + 6 context | 65/120 · 54% · Emerging |
+| Individual capability | 13 diagnostic + 4 context | 37/65 · 57% · Applying |
 
-All env vars documented in [docs/04-ops/ENV-VARS.md](docs/04-ops/ENV-VARS.md).
+### Inspect a fixed example
 
----
+With the matching server still running, run **one** command in a second terminal. These sample PDFs are independent of the answers you entered. Each command replaces the ignored local output `apps/web/test-output.pdf`.
 
-## Add a new template (new client or brand)
-
-**The full guide is in [`docs/06-template-authoring/`](docs/06-template-authoring/README.md).** It's a five-step process designed to be completed with AI assistance in under an hour, even if you don't know what questions to ask:
-
-```
-1. DESIGN    → Fill in 5 lines of context, paste into Claude → get pillars + questions proposed
-2. REVIEW    → Refine until it's right
-3. GENERATE  → Paste your worksheet into Claude → get a ready-to-use content.ts
-4. INSTALL   → Drop the file in, register it, set your env var
-5. DEPLOY    → Push to Vercel — your quiz is live
+```sh
+# Readiness
+NO_OPEN=1 pnpm --filter web test:pdf
+# Capability
+FIXTURE=test-fixtures/report-ai-capability.json NO_OPEN=1 pnpm --filter web test:pdf
 ```
 
-No CSS changes required. Brand colors are injected at runtime as CSS custom properties.
+For another port or prefix, set `PORT` and `NEXT_PUBLIC_BASE_PATH` in the second terminal too. If the two template IDs disagree, restart with matching values. If the demo refuses to start, use an empty checkout with no storage variables and the explicit loopback binding above. A normal installation requires a persistent store.
 
----
+## How it works
 
-## Theming architecture
+1. A [question set](apps/web/src/lib/questions/) determines what is asked. [Core templates](packages/core/src/templates/) supply branding, pillar text, recommendations and optional band definitions.
+2. The server checks the submitted diagnostic options, recalculates the score and confirms a saved report. Context answers do not add points. The [score guide](docs/03-engineering/SCORING-MODEL.md) explains the current levels and their limits.
+3. The report page and PDF use the selected instrument. Hosted deployments use Upstash for cross-device links. A link grants access to its report. Keep it private.
+4. The implemented transactional email provider is Brevo. Provider acceptance, inbox delivery and a confirmed commercial handoff are separate events. An optional webhook makes a best-effort request. A completed assessment alone cannot confirm a CRM record.
 
-ScoreKit uses a two-tier system:
+## Where to work
 
-1. **Static base** — `apps/web/src/styles/themes/accelerator.css` defines component structure (buttons, cards, quiz flow) using CSS custom properties.
-2. **Runtime overrides** — `layout.tsx` (server component) reads `brand.colors` from `content.ts` and injects a `<style>` tag that overrides color and font vars per-brand.
-
-Changing brand colors requires **zero CSS edits** — only `content.ts`. The full architecture is documented in the comment block at the top of `accelerator.css`.
-
-Font: **Aptos** (Microsoft Office 365 font, self-hosted from `public/fonts/` via `next/font/local`). To use a different font, add `.woff2` files to `public/fonts/`, register in `layout.tsx`, and reference the CSS variable.
-
----
-
-## Repo structure
-
-```
-apps/
-  web/                          # Next.js 16 App Router
-    src/
-      app/                      # Pages: /, /quiz, /email, /report/[id]
-      app/api/                  # API routes: /report/pdf, /report/email
-      lib/
-        active-template.ts      # Template registry (env var → content)
-        report-store/           # Upstash KV adapter + localStorage fallback
-        email-provider/         # Brevo adapter (pluggable interface)
-      styles/themes/            # CSS theme base files
-    public/fonts/               # Self-hosted Aptos .woff2 files
-
-packages/
-  core/                         # Shared types + template content
-    src/
-      templates/
-        ai-readiness/           # AI Readiness Assessment (Accelerator-X)
-          content.ts            # All copy, brand config, questions, scoring
-
-docs/
-  06-template-authoring/        # ← Start here to build a new quiz
-    README.md                   # 5-step guide
-    01-quiz-design-prompt.md    # AI prompt: design your quiz from scratch
-    02-worksheet.md             # Structured fill-in for all content
-    03-template-generation-prompt.md  # AI prompt: generate content.ts
-  04-ops/DEPLOYMENT.md          # Vercel + DNS setup guide
-  04-ops/ENV-VARS.md            # All environment variables
-  03-engineering/ARCHITECTURE.md
-  03-engineering/INTEGRATION-GUIDE.md
-```
-
----
-
-## Tech stack
-
-| Layer | Choice |
+| Goal | Start with |
 |---|---|
-| Framework | Next.js 16 (App Router) |
-| Language | TypeScript |
-| Styles | Tailwind CSS + CSS custom properties |
-| Font | Aptos (self-hosted, `next/font/local`) |
-| Report storage | Upstash Redis (serverless KV) |
-| Email | Brevo or Resend (pluggable adapter) |
-| PDF generation | pdfkit (server-side Node.js) |
-| CRM bridge | Webhook (fire-and-forget, any consumer) |
-| Package manager | pnpm (monorepo) |
-| Deployment | Vercel |
-| Licence | Apache 2.0 |
+| Understand boundaries and data flow | [Architecture](docs/03-engineering/ARCHITECTURE.md) and [API](docs/03-engineering/API-SPEC.md) |
+| Change a brand or question | [Authoring](docs/06-template-authoring/README.md) and [PDF drawing constraints](docs/05-open-source/PDF-RENDERER.md) |
+| Verify a change | [Contributing](CONTRIBUTING.md) and [test reference](docs/03-engineering/TESTING.md) |
+| Host an instance | [Deployment](docs/04-ops/DEPLOYMENT.md), [configuration](docs/04-ops/ENV-VARS.md) and [handover](docs/04-ops/HANDOVER.md) |
+| Discuss an improvement | [Existing issues](https://github.com/acc-x/scorekit/issues) and [pull requests](https://github.com/acc-x/scorekit/pulls) |
 
----
+## Licence and attribution
 
-## PDF logo pipeline
-
-`pdfkit` doesn't render SVGs, so PDF logos must be raster (PNG).
-
-- Web logo: `apps/web/public/logos/<brand>.svg`
-- PDF logo: `apps/web/public/logos/<brand>.png` (generated)
-
-```bash
-pnpm convert-logos
-```
-
-`apps/web/src/app/api/report/pdf/theme.ts` prefers `.png` automatically when an `.svg` is configured.
-
----
-
-## Contributing
-
-See [docs/05-open-source/CONTRIBUTING.md](docs/05-open-source/CONTRIBUTING.md).
-
-The fastest way to contribute is to **add a template** — follow the guide in `docs/06-template-authoring/`, then open a PR. Templates are self-contained.
-
----
-
-## Licence
-
-[Apache 2.0](LICENSE)
+The code is available under [Apache 2.0](LICENSE). Before redistributing a branded fork, check the rights for fonts, logos, other third-party assets and customer wording separately. Supply your own identity, policy, links and sender. The bundled example does not authorise use of someone else's branding.

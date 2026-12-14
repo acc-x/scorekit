@@ -27,9 +27,9 @@ For each pillar, provide:
 
 Pillars should be genuinely distinct dimensions that together give a complete picture. Each should be independently improvable — a low score on one pillar should lead to a different recommendation than a low score on another.
 
-### 2. Scored questions per pillar (4–5 per pillar)
+### 2. Scored questions per pillar
 
-For each pillar, write 4–5 diagnostic questions. Each question must have **exactly 5 answer options** scored 1 (lowest/worst) through 5 (highest/best).
+For each pillar, write 4–5 diagnostic questions for an organisation or 2–3 for an individual. Each question must have **exactly 5 answer options** scored 1 (lowest/worst) through 5 (highest/best).
 
 **ScoreKit question design principles — follow these carefully:**
 - **Concrete and observable**: Each option must describe a real behaviour, state, or situation — not a vague quality. Bad: "Poor / Fair / Good / Very Good / Excellent". Good: "I never track my food intake / I track occasionally when I remember / I track most days but inconsistently / I track daily with some gaps / I track consistently with full nutritional detail."
@@ -58,9 +58,9 @@ These gather demographic and goal information to personalise the report. They ar
 
 Typical context questions cover: who they are, their starting point, what they want, what's blocked them before, what success looks like.
 
-### 4. Score bands (4 bands)
+### 4. Score bands (5 bands)
 
-Define 4 bands that carve up the 0–100% score range. For each band:
+Define 5 adjacent bands covering 0–100%. Check which rounded percentages the proposed questions can produce. The lowest possible completed score is 20%. Flag any unreachable band. For each band, provide the following information.
 - **ID** (e.g. `foundation`, `building`, `progressing`, `peak`)
 - **Label** (display name shown on the report, e.g. "Foundation Stage")
 - **Minimum % threshold** (the lowest score that falls into this band)
@@ -70,7 +70,7 @@ Bands should feel meaningful and motivating, not clinical. The top band should f
 
 ### 5. Pillar insights (per pillar, 3 levels: low / medium / high)
 
-For each pillar, write a short insight for each score level (low = avg 1–2.3, medium = avg 2.4–3.6, high = avg 3.7–5):
+For each pillar, write a short insight for each score level (low = avg 1–2.2, medium = avg 2.3–3.6, high = avg 3.7–5):
 - **Title** (5–8 words, e.g. "Your nutrition foundations need attention")
 - **Insight** (2–3 sentences that explain what this score means for the respondent and what they should focus on)
 
@@ -129,17 +129,17 @@ Description: [1–2 sentences]
 
 | ID | Label | Min % | What it means |
 |----|-------|-------|---------------|
-| [id] | [Label] | [0/40/60/80] | [Description] |
+| [id] | [Label] | [minimum %] | [Description] |
 
 ---
 
 ## PILLAR INSIGHTS
 
 ### [pillar-id]
-Low (avg 1–2.3):
+Low (avg 1–2.2):
   Title: [title]
   Insight: [2–3 sentences]
-Medium (avg 2.4–3.6):
+Medium (avg 2.3–3.6):
   Title: [title]
   Insight: [2–3 sentences]
 High (avg 3.7–5):

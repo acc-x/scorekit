@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { sections, getQuestionsForSection, calculateScore, ACTIVE_TEMPLATE_ID } from "@/lib/questions";
+import { sections, getQuestionsForSection, calculateScore, ACTIVE_TEMPLATE_ID, ACTIVE_TEMPLATE_VERSION } from "@/lib/questions";
+import { useLocalDemo } from "@/components/LocalDemo";
 import { captureQuizStarted } from "@/lib/analytics";
 import { QuestionCard, type AnswerValue } from "@/components/QuestionCard";
 import { PillarIntro } from "@/components/PillarIntro";
@@ -15,14 +16,19 @@ type FlowStep =
 
 export default function QuizPage() {
   const router = useRouter();
+  const demo = useLocalDemo();
   const [currentStep, setCurrentStep] = useState<FlowStep>({ type: "intro", sectionIndex: 0 });
   const [answers, setAnswers] = useState<Record<string, number | string | string[]>>({});
   const [completedSections, setCompletedSections] = useState<Set<string>>(new Set());
   const bodyRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const quizStartCapturedRef = useRef(false);
 
   useEffect(() => {
-    bodyRef.current?.scrollTo({ top: 0 });
+    // One focus change announces both the heading and its progress description.
+    // Answer edits leave focus and the scroll position alone.
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+    headingRef.current?.focus();
   }, [currentStep]);
 
   // Build flat list of all questions with section context
@@ -44,7 +50,7 @@ export default function QuizPage() {
   }));
 
   const handleIntroComplete = () => {
-    if (currentStep.sectionIndex === 0 && !quizStartCapturedRef.current) {
+    if (!demo && currentStep.sectionIndex === 0 && !quizStartCapturedRef.current) {
       if (captureQuizStarted(ACTIVE_TEMPLATE_ID)) {
         quizStartCapturedRef.current = true;
       }
@@ -60,7 +66,7 @@ export default function QuizPage() {
 
   // Manual advance (for multi-select, text via Next button)
   const handleManualNext = () => {
-    advanceToNext(answers);
+    if (canAdvance) advanceToNext(answers);
   };
 
   const advanceToNext = (currentAnswers: Record<string, number | string | string[]>) => {
@@ -78,21 +84,17 @@ export default function QuizPage() {
         // All done - calculate and navigate
         const result = calculateScore(currentAnswers as Record<string, number>);
         sessionStorage.setItem("scorekit_answers", JSON.stringify(currentAnswers));
-        sessionStorage.setItem("scorekit_result", JSON.stringify(result));
+        sessionStorage.setItem("scorekit_result", JSON.stringify({ result, templateId: ACTIVE_TEMPLATE_ID, templateVersion: ACTIVE_TEMPLATE_VERSION }));
         // A newly completed quiz starts a new submission; gate retries keep its ID.
         sessionStorage.removeItem("scorekit_submission");
         router.push("/email");
       } else {
         // Move to next section intro
-        setTimeout(() => {
-          setCurrentStep({ type: "intro", sectionIndex: sectionIndex + 1 });
-        }, 200);
+        setCurrentStep({ type: "intro", sectionIndex: sectionIndex + 1 });
       }
     } else {
       // Move to next question in section
-      setTimeout(() => {
-        setCurrentStep({ type: "question", sectionIndex, questionIndex: questionIndex + 1 });
-      }, 200);
+      setCurrentStep({ type: "question", sectionIndex, questionIndex: questionIndex + 1 });
     }
   };
 
@@ -103,8 +105,9 @@ export default function QuizPage() {
   
   // Check if current question has a valid answer
   const currentAnswer = currentQuestion ? answers[currentQuestion.id] : undefined;
-  const currentQuestionHasAnswer = currentAnswer !== undefined && currentAnswer !== "" &&
-    (Array.isArray(currentAnswer) ? currentAnswer.length > 0 : true);
+  const currentQuestionHasAnswer = typeof currentAnswer === "string"
+    ? currentAnswer.trim().length > 0
+    : Array.isArray(currentAnswer) ? currentAnswer.length > 0 : Number.isFinite(currentAnswer);
   // Optional questions (required: false) can be skipped without an answer.
   const canAdvance = currentQuestionHasAnswer || currentQuestion?.required === false;
 
@@ -137,7 +140,7 @@ export default function QuizPage() {
     // Reuse existing completion path: calculate score, stash to sessionStorage, go to email step
     const result = calculateScore(testAnswers as Record<string, number>);
     sessionStorage.setItem("scorekit_answers", JSON.stringify(testAnswers));
-    sessionStorage.setItem("scorekit_result", JSON.stringify(result));
+    sessionStorage.setItem("scorekit_result", JSON.stringify({ result, templateId: ACTIVE_TEMPLATE_ID, templateVersion: ACTIVE_TEMPLATE_VERSION }));
     sessionStorage.removeItem("scorekit_submission");
     router.push("/email");
   };
@@ -153,16 +156,17 @@ export default function QuizPage() {
       : questionsBeforeCurrentSection;
 
   return (
-    <div className="page-bg flow-shell">
+    <div className="page-bg flow-shell quiz-flow">
       <div className="flow-panel">
         <div className="flow-panel-header">
+          {demo && <p className="text-center text-sm mb-2">Local demo · Use sample answers only</p>}
           <SectionProgress
             sections={progressSections}
             currentSectionId={currentSection.id}
             className="mb-0"
           />
           {currentStep.type === "question" && (
-            <div className="text-center muted-text mt-2">
+            <div id="question-progress" className="text-center muted-text mt-2">
               Question {currentQuestionNumber} of {totalQuestions}
             </div>
           )}
@@ -171,6 +175,7 @@ export default function QuizPage() {
         <div className="flow-panel-body" ref={bodyRef}>
           {currentStep.type === "intro" ? (
             <PillarIntro
+              headingRef={headingRef}
               pillarName={currentSection.name}
               pillarDescription={currentSection.description}
               questionCount={currentSectionQuestions.length}
@@ -180,6 +185,9 @@ export default function QuizPage() {
             />
           ) : (
             <QuestionCard
+              key={currentSectionQuestions[currentStep.questionIndex].id}
+              headingRef={headingRef}
+              progressId="question-progress"
               question={currentSectionQuestions[currentStep.questionIndex]}
               value={answers[currentSectionQuestions[currentStep.questionIndex]?.id]}
               onAnswer={handleAnswerUpdate}

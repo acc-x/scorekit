@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { reportApiPath } from "@/lib/urls";
 import type { ReportRecord } from "@/lib/report-store/types";
 
 interface DownloadPdfButtonProps {
@@ -28,7 +29,7 @@ export function DownloadPdfButton({ token, report }: DownloadPdfButtonProps) {
     setError(null);
 
     try {
-      const res = await fetch("/api/report/pdf", {
+      const res = await fetch(reportApiPath("pdf"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ token, report }),

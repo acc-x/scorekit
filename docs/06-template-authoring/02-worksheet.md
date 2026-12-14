@@ -1,6 +1,6 @@
 # ScoreKit — Template Worksheet
 
-**How to use this:** Fill in every section below. This is the input for `03-template-generation-prompt.md`, which turns it into a ready-to-use `content.ts` file. Anything marked `[OPTIONAL]` can be left blank.
+**How to use this:** Fill in every section below. This is the input for `03-template-generation-prompt.md`, which drafts the report content and question modules. Anything marked `[OPTIONAL]` can be left blank.
 
 ---
 
@@ -17,6 +17,7 @@
 
 ## BRAND
 
+- **Privacy policy URL** (public link to your policy)
 - **Brand name** (short display name, appears in footer/email): [e.g. "FitMum"]
 - **Primary colour** (hex): [e.g. `#e93f8e`]
 - **Primary hover colour** (slightly darker, [OPTIONAL]): [e.g. `#d4327d`]
@@ -51,11 +52,12 @@
 
 ## SCORE BANDS
 
-Four bands covering 0–100%. Fill in from lowest to highest.
+Five bands covering 0–100%. Fill in from lowest to highest. Check that the rounded totals from your questions reach each intended band.
 
 | ID | Label | Minimum % | What it means (1–2 sentences shown on report) |
 |----|-------|-----------|------------------------------------------------|
 | [e.g. `foundation`] | [e.g. "Foundation Stage"] | 0 | [e.g. "You're at the very beginning of your fitness journey. The most important thing right now is building the habits that everything else can grow from."] |
+| [e.g. `exploring`] | [e.g. "Exploring"] | 30 | [e.g. "You have tried a few activities and can choose one to repeat this week."] |
 | [e.g. `building`] | [e.g. "Building Momentum"] | 40 | [e.g. "You've made a start and have some positive habits in place. Now it's about making them consistent and closing the gaps that are still slowing you down."] |
 | [e.g. `progressing`] | [e.g. "Progressing Well"] | 65 | [e.g. "You have solid foundations and real momentum. With a few targeted improvements, you're ready to see significant results."] |
 | [e.g. `peak`] | [e.g. "Peak Ready"] | 80 | [e.g. "You're primed for serious progress. Your habits, mindset, and lifestyle are aligned — now it's about consistent execution and pushing to the next level."] |
@@ -81,6 +83,10 @@ For each band, the report shows a headline and an opening paragraph. Fill in bel
 - **Intro paragraph**: [...]
 
 ### [Band 4 label]
+- **Headline**: [...]
+- **Intro paragraph**: [...]
+
+### [Band 5 label]
 - **Headline**: [...]
 - **Intro paragraph**: [...]
 
@@ -129,15 +135,15 @@ Each question must have exactly 5 answer options scored 1 (lowest) to 5 (highest
 
 **Q4: ...**
 
-*(Add Q5 if needed. 4–5 questions per pillar.)*
+*(Use 4–5 questions per pillar for organisations or 2–3 for individuals.)*
 
 #### Pillar insights
 
-*Low (avg score 1–2.3):*
+*Low (avg score 1–2.2):*
 - **Title** (5–8 words): [e.g. "Your movement habits need a fresh start"]
 - **Insight** (2–3 sentences): [e.g. "Regular movement is the foundation everything else is built on. Right now, inconsistency is your biggest challenge — but it's also the fastest thing to fix. Start with a commitment to move for just 20 minutes, three times a week."]
 
-*Medium (avg score 2.4–3.6):*
+*Medium (avg score 2.3–3.6):*
 - **Title**: [...]
 - **Insight**: [...]
 

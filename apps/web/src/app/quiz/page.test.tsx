@@ -11,7 +11,7 @@ vi.mock('@/lib/questions', () => ({
   sections: [{ id: 'qa', name: 'QA', description: 'Synthetic' }],
   getQuestionsForSection: () => [{ id: 'qa-question', required: true }],
   calculateScore: () => ({ percentage: 60 }),
-  ACTIVE_TEMPLATE_ID: 'ai-readiness',
+  ACTIVE_TEMPLATE_ID: 'ai-readiness', ACTIVE_TEMPLATE_VERSION: '1.0.0',
 }));
 vi.mock('@/lib/test-data/quizTestAnswers', () => ({ buildTestAnswersForCurrentTemplate: () => ({ 'qa-question': 3 }) }));
 vi.mock('@/components/QuestionCard', () => ({ QuestionCard: ({ onAnswer }: { onAnswer: (answer: { questionId: string; value: number }) => void }) => <button onClick={() => onAnswer({ questionId: 'qa-question', value: 3 })}>Synthetic answer</button> }));
@@ -26,16 +26,16 @@ async function submitGate() {
   fireEvent.submit(screen.getByRole('button', { name: 'Create report' }).closest('form')!);
   await waitFor(() => expect(push).toHaveBeenCalledWith('/report/qa-token'));
 }
-const gate = <EmailGatePage heading="Report" subheading="Details" ctaText="Create report" templateId="ai-readiness" privacyPolicyUrl="https://example.com/privacy" />;
+const gate = <EmailGatePage heading="Report" subheading="Details" ctaText="Create report" templateId="ai-readiness" templateVersion="1.0.0" privacyPolicyUrl="https://example.com/privacy" />;
 beforeEach(() => {
   cleanup(); vi.clearAllMocks(); sessionStorage.clear();
   vi.stubEnv('NEXT_PUBLIC_WEBHOOK_URL', '');
   vi.stubEnv('NEXT_PUBLIC_POSTHOG_PROJECT_KEY', 'phc_test');
   vi.stubGlobal('fetch', fetchMock);
   Element.prototype.scrollTo = vi.fn();
-  fetchMock.mockResolvedValue({ ok: true, json: async () => ({ token: 'qa-token', report: { token: 'qa-token' } }) });
+  fetchMock.mockResolvedValue({ ok: true, json: async () => ({ token: 'qa-token', report: { token: 'qa-token' , answers: {}, result: {percentage: 60, band: "Progressing", pillarScores: {}} } }) });
   sessionStorage.setItem('scorekit_answers', JSON.stringify({ 'qa-question': 3 }));
-  sessionStorage.setItem('scorekit_result', JSON.stringify({ percentage: 60 }));
+  sessionStorage.setItem('scorekit_result', JSON.stringify({ templateId: 'ai-readiness', templateVersion: '1.0.0', result: { percentage: 60 } }));
 });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe('new quiz submission scope', () => {

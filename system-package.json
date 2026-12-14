@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "system": "ScoreKit",
+  "owner": "ScoreKit maintainers",
+  "work_ref": "https://github.com/acc-x/scorekit/issues/44",
+  "state": "prototype",
+  "claim_scope": "Local contributor preview and handover for both example assessments. Hosted integration acceptance is separate.",
+  "next_action": "Recheck the local journeys when changing editions and review hosted acceptance with the deployment owner.",
+  "documents": {
+    "entry": "README.md",
+    "operations": "docs/04-ops/DEPLOYMENT.md",
+    "client_handover": "docs/04-ops/HANDOVER.md",
+    "commercial": "docs/05-open-source/DEMONSTRATION.md",
+    "evidence": "docs/sessions/2026-12-14-0939.md"
+  },
+  "sources": [
+    {
+      "path": "apps/web/src/lib/local-demo.ts",
+      "sha256": "83f478fcfed7bd1175a3ca675246cd465ffecc7a4f318d5215b171e06a66e377"
+    },
+    {
+      "path": "apps/web/src/lib/report-store/demo.ts",
+      "sha256": "9df3241576067be3352d15b5457fbad00db362dad0e00f683ac674428d5eee57"
+    },
+    {
+      "path": "apps/web/src/lib/questions/index.ts",
+      "sha256": "9afac66381a495e5aef36466d5eec0fa2460ef0730cd7dbe384b56ad03e3588d"
+    },
+    {
+      "path": "apps/web/src/lib/report-model.ts",
+      "sha256": "ada8335a0a4b3a1aadc9a739064dd54baefe507b925f133d1e6f32d2d58247ce"
+    },
+    {
+      "path": "apps/web/src/app/api/report/create/route.ts",
+      "sha256": "7e6b427e90e64a7e8844fefcfecff8bd67fd437f009e28c04bfe13a494ef9d11"
+    },
+    {
+      "path": "apps/web/src/lib/report-version.ts",
+      "sha256": "181567558704c856dc4f5ff032cb4cd20d514da2e527614e9b85c2e2cb3272ed"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "sha256": "d1fb19696d59ee0b919ab074ccecdf56f7823aa7941600eeffad0f97c78431ca"
+    },
+    {
+      "path": "docs/04-ops/ENV-VARS.md",
+      "sha256": "b9e0e47555f4eebb86b58de9c547f1c2bba4e6847e1cc3e1c5630702be9b629c"
+    },
+    {
+      "path": "docs/03-engineering/SCORING-MODEL.md",
+      "sha256": "0fd11b2127f5fe6ae5a55ab239e1fbf5dff162c2c83d8ab91f3b7440e21c3e26"
+    }
+  ],
+  "fresh_reader": {
+    "status": "pass",
+    "identity_or_role": "Independent Codex contributor agent",
+    "tool": "Node 22, pnpm, Chromium with Playwright, Poppler, Vitest",
+    "checked_at": "2026-12-14T09:45:00Z",
+    "coverage": "Independent local walkthrough of both instruments and first contribution, including recovery and limitations",
+    "evidence": "docs/04-ops/LOCAL-REPRODUCTION.md",
+    "sha256": "9e0a44e3d5f4e439827dbfc38b5d5a3ccad21eca41ddb6d4a4c140d0b3ae887f",
+    "package_fingerprint": "4e034ff3310aab17f9e90854b3a61d6b76d912dddff2691ed050e0870fccb9e9"
+  }
+}

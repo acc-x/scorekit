@@ -124,17 +124,21 @@ describe('QuestionCard', () => {
       const onAnswer = vi.fn();
       render(<QuestionCard question={maturityQuestion} onAnswer={onAnswer} value={3} />);
       
-      const selected = screen.getByText('Draft strategy in progress').closest('button');
-      expect(selected).toHaveClass('border-[var(--color-primary)]');
+      const group = screen.getByRole('radiogroup', { name: maturityQuestion.text });
+      expect(group).toHaveAttribute('aria-required', 'true');
+      const selected = screen.getByRole('radio', { name: 'Draft strategy in progress', checked: true });
+      expect(selected.closest('label')).toHaveClass('border-[var(--color-primary)]');
+      expect(screen.getAllByRole('radio', { checked: false })).toHaveLength(4);
     });
   });
 
   describe('choice input (priority)', () => {
     it('renders A vs B choices', () => {
       const onAnswer = vi.fn();
-      render(<QuestionCard question={priorityQuestion} onAnswer={onAnswer} />);
-      
-      expect(screen.getByText('Which is the bigger blocker?')).toBeInTheDocument();
+      render(<QuestionCard question={priorityQuestion} onAnswer={onAnswer} value="a" />);
+
+      expect(screen.getByRole('radiogroup', { name: priorityQuestion.text })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: /Lack of budget/ })).toBeChecked();
       expect(screen.getByText('Lack of budget')).toBeInTheDocument();
       expect(screen.getByText('Lack of skills')).toBeInTheDocument();
     });
@@ -157,15 +161,15 @@ describe('QuestionCard', () => {
       expect(screen.getByPlaceholderText('Enter number')).toBeInTheDocument();
     });
 
-    it('calls onAnswer on blur with numeric value', () => {
+    it('keeps the numeric answer in sync when filled and cleared', () => {
       const onAnswer = vi.fn();
       render(<QuestionCard question={demographicsQuestion} onAnswer={onAnswer} />);
       
-      const input = screen.getByPlaceholderText('Enter number');
+      const input = screen.getByRole('spinbutton', { name: demographicsQuestion.text });
       fireEvent.change(input, { target: { value: '50' } });
-      fireEvent.blur(input);
-      
-      expect(onAnswer).toHaveBeenCalledWith({ questionId: 'ctx1', value: 50 });
+      expect(onAnswer).toHaveBeenLastCalledWith({ questionId: 'ctx1', value: 50 });
+      fireEvent.change(input, { target: { value: '' } });
+      expect(onAnswer).toHaveBeenLastCalledWith({ questionId: 'ctx1', value: '' });
     });
 
     it('displays unit when configured', () => {
@@ -181,7 +185,7 @@ describe('QuestionCard', () => {
       const onAnswer = vi.fn();
       render(<QuestionCard question={painQuestion} onAnswer={onAnswer} />);
       
-      expect(screen.getByText('What are your biggest frustrations?')).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: painQuestion.text })).toBeInTheDocument();
       expect(screen.getByLabelText('Slow decision making')).toBeInTheDocument();
       expect(screen.getByLabelText('Information silos')).toBeInTheDocument();
     });
@@ -202,7 +206,7 @@ describe('QuestionCard', () => {
       render(<QuestionCard question={aspirationQuestion} onAnswer={onAnswer} />);
       
       expect(screen.getByText('What does success look like for you?')).toBeInTheDocument();
-      expect(screen.getByRole('textbox')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: aspirationQuestion.text })).toBeInTheDocument();
     });
 
     it('calls onAnswer on blur with text value', () => {
@@ -223,7 +227,7 @@ describe('QuestionCard', () => {
       render(<QuestionCard question={selectQuestion} onAnswer={onAnswer} />);
       
       expect(screen.getByText('What triggered your interest in AI?')).toBeInTheDocument();
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: selectQuestion.text })).toBeInTheDocument();
     });
 
     it('calls onAnswer when option selected', () => {

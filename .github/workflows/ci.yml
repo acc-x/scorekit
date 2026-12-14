@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -13,6 +16,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -26,6 +31,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Report dependency changes for review
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          # Compare the PR merge commit with its base parent.
+          if git diff --quiet HEAD^1 HEAD -- .nvmrc pnpm-lock.yaml pnpm-workspace.yaml '**/package.json' package.json 'scripts/dependency-report*.mjs'; then
+            exit 0
+          fi
+          node --test scripts/dependency-report.test.mjs
+          node scripts/dependency-report.mjs
+
+      - name: Check contributor links and scripts
+        run: node scripts/check-guides.mjs
+
+      - name: Lint web
+        run: pnpm --filter web lint --max-warnings=0
+
       - name: Typecheck
         run: pnpm typecheck
 
@@ -34,3 +56,20 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Report browser cost
+        continue-on-error: true
+        run: pnpm report:browser-cost
+
+      - name: Exercise delivery with in-memory provider doubles
+        run: node scripts/test-delivery.mjs
+
+      - name: Provide PDF text extraction
+        run: |
+          if ! command -v pdftotext > /dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+
+      - name: Exercise the synthetic preview in Chrome
+        run: pnpm test:browser

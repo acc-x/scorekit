@@ -60,7 +60,7 @@ apps/web/
 │   │   ├── PillarIntro.test.tsx           # pillar intro screen
 │   │   └── SectionProgress.test.tsx      # progress indicator
 │   ├── lib/report-store/
-│   │   └── report-store.test.ts          # localStorage report store adapter
+│   │   └── report-store.test.ts          # report store configuration and behaviour
 │   └── test/
 │       └── setup.ts                      # jsdom setup (localStorage mock, jest-dom matchers)
 └── vitest.config.ts
@@ -256,6 +256,8 @@ beforeEach(() => {
 
 ## Continuous Integration
 
+Use the [current checks](../../CONTRIBUTING.md) as the command reference. The file inventory above is illustrative. Run `node scripts/check-guides.mjs` for contributor links and commands. After a default root production build, run `node scripts/test-delivery.mjs` in a clean checkout to exercise delayed, rejected and uncertain provider responses with local doubles. Browser coverage also uses synthetic responses on root and nested development servers. Run `pnpm report:browser-cost` after building to review script totals. Read [the maintenance policy](../04-ops/DEPENDENCY-MAINTENANCE.md) for dependency changes.
+
 Tests run automatically via GitHub Actions on:
 - Every push to `main`
 - Every pull request to `main`
@@ -306,3 +308,7 @@ Add to `.vscode/launch.json`:
 - [CONTRIBUTING.md](../05-open-source/CONTRIBUTING.md) — Contribution guidelines including test expectations
 - [WORKFLOW.md](../00-overview/WORKFLOW.md) — Development workflow including test step
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — System architecture
+
+### Browser cost review
+
+After a default production build, run `pnpm report:browser-cost`. The report compares the linked script set, including any legacy fallback, using gzip level 9 per file. Review a landing page over 200,000 compressed bytes, a quiz over 270,000 or an email gate over 250,000. These are initial review thresholds, not blocking limits. Compare the same routes and build settings before changing them. Use a mobile viewport, separate cold and cached visits and confirm a usable question. Record whether measurement was configured. No live destination is required.

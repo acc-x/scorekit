@@ -1,11 +1,10 @@
 # Now
 
-## 3 December 2026 — readiness recovery in progress
+## 14 December 2026
 
-The organisation readiness assessment is held pending full production verification under reopened #33. Its Upstash database was archived for inactivity. Historical “shipped” statements below do not establish current report delivery or lead ingestion. See [operation and recovery](../04-ops/READINESS-RECOVERY.md). Individual capability deployment and blended reporting remain separate work.
+[Issue 33's verification](https://github.com/acc-x/scorekit/issues/33#issuecomment-7376100361) recorded a controlled recipient check on 3 December following storage recovery. It supplies historical evidence for that one flow. Check the [operating guide](../04-ops/READINESS-RECOVERY.md) for a new incident. This does not confirm today's service health or downstream CRM receipt. [Report review](https://github.com/acc-x/scorekit/issues/6) remains a separate manual gate.
 
-
-## NOW: Current Focus
+## Historical plan
 
 **Status**: Building  
 **Last Updated**: 24 Jun 2026

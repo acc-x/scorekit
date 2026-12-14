@@ -1,4 +1,8 @@
+import { headers } from "next/headers";
+import { LocalDemo } from "@/components/LocalDemo";
+import { hasStorageCredentials, isLocalDemo, isLoopbackRequest } from "@/lib/local-demo";
 import type { Metadata } from "next";
+import { assetUrl } from "@/lib/urls";
 import localFont from "next/font/local";
 import "./globals.css";
 import { getActiveTemplateContent } from "@/lib/active-template";
@@ -57,29 +61,42 @@ export async function generateMetadata(): Promise<Metadata> {
     title: content.meta.pageTitle ?? content.meta.templateName,
     description: content.meta.description,
     ...(brand?.faviconPath && {
-      icons: { icon: brand.faviconPath },
+      icons: { icon: assetUrl(brand.faviconPath) },
     }),
     ...(brand?.ogImageUrl && {
       openGraph: {
-        images: [{ url: brand.ogImageUrl }],
+        images: [{ url: assetUrl(brand.ogImageUrl) }],
         title: content.meta.pageTitle ?? content.meta.templateName,
         description: content.meta.description,
       },
       twitter: {
         card: "summary_large_image",
-        images: [brand.ogImageUrl],
+        images: [assetUrl(brand.ogImageUrl)],
       },
     }),
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   const content = getActiveTemplateContent();
   const colors = content.brand?.colors;
+  const demo = isLocalDemo();
+  if (demo && (hasStorageCredentials() || !isLoopbackRequest(await headers()))) {
+    return (
+      <html lang="en">
+        <body>
+          <main>
+            <h1>Local demo unavailable</h1>
+            <p>Use the loopback address 127.0.0.1 and remove report storage credentials before starting the demo.</p>
+          </main>
+        </body>
+      </html>
+    );
+  }
 
   /**
    * Runtime CSS custom property overrides.
@@ -111,8 +128,7 @@ export default function RootLayout({
     <html lang="en">
       <head>{brandStyle && <style dangerouslySetInnerHTML={{ __html: brandStyle }} />}</head>
       <body className={`${aptos.variable} antialiased`}>
-        <AttributionCapture />
-        {children}
+        {demo ? <LocalDemo>{children}</LocalDemo> : <><AttributionCapture />{children}</>}
       </body>
     </html>
   );

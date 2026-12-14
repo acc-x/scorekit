@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { requestReportEmail, useReportEmailStatus } from "@/lib/report-email";
 import { useRouter } from "next/navigation";
-import { scoreLevelForPillar, mapAnswersToPillars, type Template } from "@scorekit/core";
-import { sections, getQuestionsForSection } from "@/lib/questions";
-import { useReport } from "@/lib/report-store/useReport";
-import type { EmailDelivery, ReportRecord, ScoreResult } from "@/lib/report-store/types";
+import { scoreLevelForPillar } from "@scorekit/core";
+import { questions, sections } from "@/lib/questions";
+import { projectReport } from "@/lib/report-model";
+import { REPORT_UNAVAILABLE } from "@/lib/report-version";
+import type { EmailDelivery, ReportRecord } from "@/lib/report-store/types";
 import type { TemplateContent } from "@/lib/active-template";
 import { SiteHeader } from "@/components/SiteHeader";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
@@ -14,102 +15,38 @@ interface ReportViewProps {
   token: string;
   delivery?: EmailDelivery | null;
   loadFailed?: boolean;
-  /** Pre-fetched server-side (Upstash). Null in local-dev (falls back to useReport/localStorage). */
+  demo?: boolean;
   initialReport: ReportRecord | null;
   content: TemplateContent;
 }
 
+export function ReportUnavailable() {
+  return (
+    <main className="page-bg min-h-screen flex items-center justify-center px-4">
+      <div role="alert" className="card max-w-md text-center">
+        <h1 className="section-heading mb-2">{REPORT_UNAVAILABLE}</h1>
+        <p>This site cannot show the assessment as you took it. Check your original email for an attached PDF.</p>
+      </div>
+    </main>
+  );
+}
 
-export function ReportView({ token, initialReport, content, delivery, loadFailed }: ReportViewProps) {
+export function ReportView({ token, initialReport, content, delivery, loadFailed, demo }: ReportViewProps) {
   const router = useRouter();
-  const [emailStatus, setEmailStatus] = useState(delivery?.status);
-  const sendEmail = async () => {
-    setEmailStatus("sending");
-    try {
-      const response = await fetch("/api/report/email", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({token})});
-      const result = await response.json();
-      setEmailStatus(result.status ?? "unknown");
-    } catch { setEmailStatus("unknown"); }
-  };
-
-  // useReport fetches from localStorage when Upstash is not configured (dev only).
-  // When initialReport is provided (Upstash/production path), this hook is effectively idle.
-  const { report: hookReport, isLoading } = useReport(initialReport || loadFailed ? undefined : token);
-  const report: ReportRecord | null = initialReport ?? hookReport;
-
-  const { bandIntros, pillarLabels, pillarInsights, nextSteps, cta } = content;
-  const sectionHeadings = content.report?.sectionHeadings ?? {};
-  const reportTitle = content.meta.reportTitle ?? content.meta.templateName;
-
-  const mappedAnswersByPillar = useMemo(() => {
-    if (!report) return null;
-
-    const pseudoTemplate: Template = {
-      id: content.meta.templateId,
-      version: content.meta.version,
-      name: content.meta.templateName,
-      description: `${content.meta.templateName} (web)`,
-      estimatedMinutes: 15,
-      pillars: sections.map((section, index) => ({
-        id: section.id,
-        name: section.name,
-        description: section.description,
-        order: index + 1,
-      })) as Template["pillars"],
-      questions: sections
-        .flatMap((section) =>
-          getQuestionsForSection(section.id).map((q, index) => ({
-            ...q,
-            category: "diagnostic",
-            questionType: "maturity",
-            pillarId: section.id,
-            order: index + 1,
-          })),
-        ) as Template["questions"],
-      recommendations: [],
-      copy: {
-        landing: {
-          headline: content.landing.headline,
-          subheadline: content.landing.subheadline,
-          valueProps: [],
-          timeEstimate: content.landing.timeEstimate ?? "15 minutes",
-          ctaText: content.landing.ctaText,
-        },
-        report: {
-          title: reportTitle,
-          openingInsightTemplates: {},
-          pillarDescriptions: {},
-          roadmapIntro: "",
-          businessCaseIntro: "",
-          ctaHeadline: cta.headline,
-          ctaText: cta.body,
-        },
-      },
-    };
-
-    const answers = report.answers as Record<string, number | string | string[]>;
-    return mapAnswersToPillars({ template: pseudoTemplate, answers });
-  }, [report, content, reportTitle, cta]);
+  const emailStatus = useReportEmailStatus(token, delivery?.status);
+  const report = initialReport;
 
   if (loadFailed) {
     return <main className="page-bg min-h-screen flex items-center justify-center px-4"><div role="alert" className="card max-w-md text-center"><h1 className="section-heading mb-2">Report temporarily unavailable</h1><p>We could not reach report storage. Keep this link and refresh later; you do not need to repeat the assessment.</p></div></main>;
-  }
-
-  if (isLoading) {
-    return (
-      <main className="page-bg min-h-screen flex items-center justify-center">
-        <div className="animate-pulse muted-text">Loading your report...</div>
-      </main>
-    );
   }
 
   if (!report) {
     return (
       <main className="page-bg min-h-screen flex items-center justify-center px-4">
         <div className="card max-w-md w-full text-center">
-          <h1 className="section-heading mb-2">This report link isn&apos;t valid</h1>
+          <h1 className="section-heading mb-2">{demo ? "This local demo report has expired" : "This report link isn’t valid"}</h1>
           <p className="body-text mb-6">
-            It may have expired, or it may have been created in a different browser.
+            {demo ? "Demo reports last 15 minutes and disappear when the server restarts." : "It may have expired or the address may be incorrect."}
           </p>
           <button onClick={() => router.push("/quiz")} className="btn-primary">
             Start the assessment again
@@ -119,14 +56,12 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
     );
   }
 
-  const result: ScoreResult = report.result;
-  const lead = report.lead;
-
-  const band = bandIntros[result.band] || bandIntros.Starting;
-
-  const sortedPillars = Object.entries(result.pillarScores).sort(([, a], [, b]) => a - b);
-  const priorityPillars = sortedPillars.slice(0, 3);
-  const strongestPillar = sortedPillars[sortedPillars.length - 1];
+  const model = projectReport(report, content, { questions, sections });
+  if (!model) return <ReportUnavailable />;
+  const {
+    result, lead, reportTitle, band, sectionHeadings, nextSteps, cta,
+    scores, focus, strength: strongest, priority, scoredPillars, contextPillars,
+  } = model;
 
   const logoPath = content.brand?.logoPath ?? content.brand?.logo?.light ?? "/logos/accelerator.svg";
   const brandName = content.brand?.name ?? "ScoreKit";
@@ -140,6 +75,7 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
       />
 
       <main>
+      {demo && <p className="text-center p-3">Local demo · Download your PDF before the report expires in 15 minutes or at server restart.</p>}
       {/* Hero Section */}
       <div className="hero-dark">
         <div className="max-w-4xl mx-auto px-6 py-16">
@@ -173,12 +109,11 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
         {/* Pillar Overview */}
         <section className="mb-10">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">
-            {sectionHeadings.pillarScores ?? "Your Readiness by Pillar"}
+            {sectionHeadings.pillarScores ?? "Your scores by area"}
           </h2>
           <div className="grid gap-2">
-            {Object.entries(result.pillarScores).map(([pillarId, score]) => {
+            {scores.map(({ id, label, score, level }) => {
               const percentage = (score / 5) * 100;
-              const level = scoreLevelForPillar(score);
               // low/high use semantic colours; medium uses the brand primary so it
               // inherits correctly from any template rather than hardcoding amber.
               const barColor = level === "low"
@@ -187,9 +122,9 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
                 ? "bg-emerald-500"
                 : undefined;
               return (
-                <div key={pillarId} className="bg-white rounded-lg border border-gray-200 px-4 py-3">
+                <div key={id} className="bg-white rounded-lg border border-gray-200 px-4 py-3">
                   <div className="flex justify-between items-center mb-1.5">
-                    <span className="text-sm font-medium text-gray-900">{pillarLabels[pillarId] || pillarId}</span>
+                    <span className="text-sm font-medium text-gray-900">{label}</span>
                     <span className="text-xs font-medium text-gray-500">{score.toFixed(1)} / 5</span>
                   </div>
                   <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -213,16 +148,13 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
             {sectionHeadings.keyInsights ?? "Key Insights"}
           </h2>
           <div className="space-y-3">
-            {priorityPillars.map(([pillarId, score]) => {
-              const level = scoreLevelForPillar(score);
-              const insight = pillarInsights[pillarId]?.[level];
-              if (!insight) return null;
+            {focus.map(({ id, label, level, insight }) => {
               const borderColors = { low: "border-l-red-500", medium: "border-l-amber-500", high: "border-l-emerald-500" };
               return (
-                <div key={pillarId}
+                <div key={id}
                   className={`bg-white rounded-lg border border-gray-200 border-l-4 ${borderColors[level]} px-5 py-4`}>
                   <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1">
-                    {pillarLabels[pillarId] || pillarId}
+                    {label}
                   </div>
                   <h3 className="text-base font-semibold text-gray-900 mb-1">{insight.title}</h3>
                   <p className="text-sm text-gray-600 leading-relaxed">{insight.insight}</p>
@@ -233,7 +165,7 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
         </section>
 
         {/* Strength Callout */}
-        {strongestPillar && scoreLevelForPillar(strongestPillar[1]) !== "low" && (
+        {strongest && strongest.level !== "low" && (
           <section className="mb-10">
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5">
               <div className="flex items-start gap-4">
@@ -244,10 +176,10 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
                 </div>
                 <div>
                   <h3 className="font-semibold text-emerald-900 mb-1">
-                    Your Strongest Area: {pillarLabels[strongestPillar[0]] || strongestPillar[0]}
+                    Your Strongest Area: {strongest.label}
                   </h3>
                   <p className="text-emerald-700">
-                    {pillarInsights[strongestPillar[0]]?.[scoreLevelForPillar(strongestPillar[1])]?.insight}
+                    {strongest.insight.insight}
                   </p>
                 </div>
               </div>
@@ -256,7 +188,7 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
         )}
 
         {/* How we calculated your scores */}
-        {mappedAnswersByPillar && (
+        {scoredPillars.length > 0 && (
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-gray-900 mb-1">
               {sectionHeadings.howWeScore ?? "How we calculated your scores"}
@@ -265,9 +197,7 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
               Your answers, grouped by pillar.
             </p>
             <div className="space-y-3">
-              {Object.values(mappedAnswersByPillar)
-                .filter((pillar) => pillar.pillarId in result.pillarScores)
-                .map((pillar) => {
+              {scoredPillars.map((pillar) => {
                   const pillarScore = result.pillarScores[pillar.pillarId];
                   const pillarLevel = scoreLevelForPillar(pillarScore);
                   const borderClass = pillarLevel === "low" ? "border-l-red-500" : pillarLevel === "high" ? "border-l-emerald-500" : "border-l-amber-500";
@@ -276,7 +206,7 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
                   {/* Pillar label row */}
                   <div className="px-4 py-2.5 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-wider text-gray-600">
-                      {pillarLabels[pillar.pillarId] || pillar.pillarName}
+                      {pillar.pillarName}
                     </span>
                     <span className="text-xs font-medium text-gray-500">{pillarScore.toFixed(1)} / 5</span>
                   </div>
@@ -300,7 +230,7 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
         )}
 
         {/* Your Profile — non-scored (context) sections */}
-        {mappedAnswersByPillar && Object.values(mappedAnswersByPillar).some((p) => !(p.pillarId in result.pillarScores)) && (
+        {contextPillars.length > 0 && (
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-gray-900 mb-1">
               {sectionHeadings.profile ?? "Your Profile"}
@@ -309,13 +239,11 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
               The context you provided at the start of the assessment.
             </p>
             <div className="space-y-3">
-              {Object.values(mappedAnswersByPillar)
-                .filter((pillar) => !(pillar.pillarId in result.pillarScores))
-                .map((pillar) => (
+              {contextPillars.map((pillar) => (
                   <div key={pillar.pillarId} className="bg-white rounded-lg border border-gray-200 overflow-hidden">
                     <div className="px-4 py-2.5 border-b border-gray-100 bg-gray-50">
                       <span className="text-xs font-semibold uppercase tracking-wider text-gray-600">
-                        {pillarLabels[pillar.pillarId] || pillar.pillarName}
+                        {pillar.pillarName}
                       </span>
                     </div>
                     <dl>
@@ -353,10 +281,10 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
                   <div>
                     <div className="text-sm font-semibold text-gray-900">{step.title}</div>
                     <div className="text-sm text-gray-500 leading-snug mt-0.5">
-                      {i === 1 ? (
+                      {i === 1 && priority ? (
                         <>
                           For you, that&apos;s{" "}
-                          <strong>{pillarLabels[priorityPillars[0]?.[0]] || "your lowest pillar"}</strong>.{" "}
+                          <strong>{priority.label}</strong>.{" "}
                           {step.description}
                         </>
                       ) : (
@@ -394,12 +322,13 @@ export function ReportView({ token, initialReport, content, delivery, loadFailed
             Your PDF report is available via the Download button above.
           </p>
           <p role="status" className="mb-4">
-            {emailStatus === "accepted" ? "Our email provider has accepted the report email. Check your inbox and spam folder; inbox delivery is not yet confirmed." :
+            {demo ? "Local demo. No email will be sent." :
+             emailStatus === "accepted" ? "Our email provider has accepted the report email. Check your inbox and spam folder. Inbox delivery is not yet confirmed." :
              emailStatus === "failed" ? "We could not submit your report email. You can download the PDF now or retry email below." :
-             emailStatus === "sending" || emailStatus === "unknown" ? "Email submission is unconfirmed. Check your inbox before requesting help; we will not automatically send a duplicate. Your PDF is available above." :
+             emailStatus === "sending" || emailStatus === "unknown" ? "Email submission is unconfirmed. Check your inbox before requesting help. We will not automatically send a duplicate. Your PDF is available above." :
              "Email delivery has not been confirmed for this report. Your PDF is available above."}
           </p>
-          {emailStatus === "failed" && <button className="btn-primary mb-4" onClick={sendEmail}>Retry report email</button>}
+          {!demo && emailStatus === "failed" && <button className="btn-primary mb-4" onClick={() => void requestReportEmail(token, true)}>Retry report email</button>}
           <p className="text-xs text-gray-400">Report ID: {report.token}</p>
         </footer>
       </div>

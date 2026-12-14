@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { publicReportUrl } from "@/lib/urls";
 import { renderPdf } from "../pdf/route";
 import { getEmailProvider } from "@/lib/email-provider";
 import { getActiveTemplateContent } from "@/lib/active-template";
+import { REPORT_UNAVAILABLE, supportsReport } from "@/lib/report-version";
+import { isLocalDemo } from "@/lib/local-demo";
 import { getReportStore } from "@/lib/report-store";
 import { EmailRejectedError } from "@/lib/email-provider/brevo";
 import type { ReportRecord } from "@/lib/report-store/types";
@@ -9,6 +12,9 @@ import type { ReportRecord } from "@/lib/report-store/types";
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  if (isLocalDemo()) {
+    return NextResponse.json({ error: "Local demo email is disabled" }, { status: 403 });
+  }
   let token: string;
   try {
     const body = await req.json();
@@ -25,8 +31,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     store = getReportStore();
     // The recipient and scores come only from the stored report, not request data.
     const report = await store.getReport(token);
-    if (!report || report.templateId !== getActiveTemplateContent().meta.templateId) {
+    if (!report) {
       return NextResponse.json({ error: "Report not found" }, { status: 404 });
+    }
+    const template = getActiveTemplateContent();
+    if (!supportsReport(report, template)) {
+      return NextResponse.json({ error: REPORT_UNAVAILABLE }, { status: 409 });
     }
     claimed = await store.claimEmailDelivery(token);
     if (!claimed) {
@@ -34,10 +44,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ status: delivery?.status ?? "unknown" }, { status: delivery?.status === "accepted" ? 200 : 202 });
     }
     const pdfBuffer = await renderPdf(report);
-    const template = getActiveTemplateContent();
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-    if (!appUrl) throw new Error("Public report URL is not configured");
-    const reportUrl = `${appUrl.replace(/\/$/, "")}/report/${token}`;
+    const reportUrl = publicReportUrl(token);
     providerStarted = true;
     await getEmailProvider().sendEmail({
       to: { email: report.lead.email, name: report.lead.name },
@@ -47,12 +54,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
     await store.setEmailDelivery(token, { status: "accepted", updatedAt: new Date().toISOString() });
     // Provider acceptance is not evidence of inbox receipt.
-    console.log(`[EMAIL] Provider accepted report ${token}`);
     return NextResponse.json({ status: "accepted" });
   } catch (err) {
-    const status = !providerStarted || err instanceof EmailRejectedError ? "failed" : "unknown";
-    if (claimed && store) await store.setEmailDelivery(token, {status, updatedAt: new Date().toISOString()}).catch(() => {});
-    console.error("[EMAIL] Submission failed:", err);
+    let status = "unknown";
+    if (claimed && store) {
+      const outcome = !providerStarted || err instanceof EmailRejectedError ? "failed" : "unknown";
+      // Only a durable, definite failure permits a retry. A failed claim or
+      // an interrupted acceptance write must not present a resend button.
+      try {
+        await store.setEmailDelivery(token, { status: outcome, updatedAt: new Date().toISOString() });
+        status = outcome;
+      } catch { /* The existing claim remains authoritative. */ }
+    }
+    console.error("[EMAIL] Submission could not be confirmed");
     return NextResponse.json({ status, error: "Email submission could not be confirmed. Your report and PDF remain available." }, { status: 503 });
   }
 }

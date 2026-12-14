@@ -15,8 +15,8 @@ export interface PillarAnswers {
 }
 
 interface MapAnswersParams {
-  template: Template;
-  answers: Record<string, number | string | string[]>;
+  template: Template | Pick<Template, "pillars" | "questions">;
+  answers: Record<string, unknown>;
 }
 
 /**
@@ -45,7 +45,7 @@ export function mapAnswersToPillars({ template, answers }: MapAnswersParams): Re
     const rawValue = answers[question.id];
     if (rawValue === undefined) continue; // unanswered
 
-    const pillarId = (question as Question).pillarId;
+    const pillarId = question.pillarId;
     if (!pillarId) continue; // skip questions that are not tied to a pillar
 
     // Ensure pillar group exists even if template didn't declare it (defensive)
@@ -92,8 +92,8 @@ export function mapAnswersToPillars({ template, answers }: MapAnswersParams): Re
   return result;
 }
 
-function formatDisplayAnswer(question: Question, rawValue: number | string | string[]): string {
-  const { inputType, options } = question as any;
+function formatDisplayAnswer(question: Question, rawValue: unknown): string {
+  const { inputType, options } = question;
 
   // Radio (scored) and choice (A/B)
   if (inputType === "radio" || inputType === "choice") {
