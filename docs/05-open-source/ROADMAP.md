@@ -9,7 +9,7 @@
 - [x] PDF email delivery via Brevo (transactional, PDF attachment)
 - [x] Template-driven architecture — copy, brand, questions, scoring all in `content.ts`
 - [x] Multi-tenant model — one codebase, `SCOREKIT_TEMPLATE_ID` env var per Vercel project
-- [x] Accelerator-X design system — Aptos font, teal/pink palette, CSS custom property theming
+- [x] Accelerator-X design system — [local DM Sans and Inter](FONTS.md), teal/pink palette, CSS custom property theming
 - [x] n8n webhook integration (fire-and-forget → Airtable CRM)
 - [x] Deployment guide (Vercel + Upstash KV + Brevo + DNS)
 

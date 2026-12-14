@@ -230,15 +230,8 @@ export const starterContent: TemplateContent = {
       surface: "#f8fafc",
     },
 
-    typography: {
-      // OPTIONAL. Font name must be loaded separately (e.g. via Google Fonts in layout.tsx).
-      // EXAMPLE: "Aptos"
-      displayFont: "YOUR_DISPLAY_FONT",
-
-      // OPTIONAL.
-      // EXAMPLE: "Aptos"
-      bodyFont: "YOUR_BODY_FONT",
-    },
+    // Omit typography for system fonts. See docs/05-open-source/FONTS.md
+    // for the supported local faces and how to add a new one.
 
     // OPTIONAL. Path to favicon in /public/favicons/.
     // EXAMPLE: "/favicons/accelerator-x.png"

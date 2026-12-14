@@ -5,7 +5,7 @@
  * 
  * Change this import to switch themes:
  * - ./styles/themes/default.css     (ScoreKit default)
- * - ./styles/themes/accelerator.css (Accelerator Solutions)
+ * - ../styles/themes/accelerator.css (shared theme)
  */
 @import "../styles/themes/accelerator.css";
 
@@ -103,6 +103,12 @@
 /* ========================================
  * Base Styles
  * ======================================== */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+}
+
 body {
   background: var(--color-bg-light);
   color: var(--color-text-on-light);

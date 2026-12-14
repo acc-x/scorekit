@@ -243,7 +243,7 @@ These are read from the **active** template's content (resolved via `getActiveTe
 | Band names and thresholds | Layout grid (two-column on page 1) |
 | | Global footer on every page (report URL + page numbers) |
 
-Font family is constrained to pdfkit's built-in fonts (`Helvetica`, `Helvetica-Bold`, `Times-Roman`, `Courier`) unless custom `.ttf` fonts are registered. The web app uses Aptos (via Google Fonts) — this does not carry through to the PDF.
+Font family is constrained to pdfkit's built-in fonts (`Helvetica`, `Helvetica-Bold`, `Times-Roman`, `Courier`) unless custom `.ttf` fonts are registered. The [web fonts](FONTS.md) apply only to browser content. PDF reports retain their built-in fonts.
 
 ---
 
