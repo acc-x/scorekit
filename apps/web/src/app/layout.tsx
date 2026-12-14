@@ -8,49 +8,22 @@ import "./globals.css";
 import { getActiveTemplateContent } from "@/lib/active-template";
 import { AttributionCapture } from "@/components/AttributionCapture";
 
-/**
- * Aptos — self-hosted font (Microsoft / Office 365 default, not on Google Fonts).
- * Source files: apps/web/public/fonts/Aptos*.woff2
- * Copied from: accelerator-x-website/assets/fonts/
- *
- * The CSS variable --font-aptos is injected into <html> via the className below,
- * then referenced by --font-display and --font-body in accelerator.css.
- */
-const aptos = localFont({
-  src: [
-    {
-      path: "../../public/fonts/Aptos.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../../public/fonts/Aptos-Italic.woff2",
-      weight: "400",
-      style: "italic",
-    },
-    {
-      path: "../../public/fonts/Aptos-SemiBold.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../../public/fonts/Aptos-SemiBold-Italic.woff2",
-      weight: "600",
-      style: "italic",
-    },
-    {
-      path: "../../public/fonts/Aptos-Bold.woff2",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../../public/fonts/Aptos-Bold-Italic.woff2",
-      weight: "700",
-      style: "italic",
-    },
-  ],
-  variable: "--font-aptos",
+// Both faces are local. Only attach the variables a template explicitly selects.
+// Keep them on <html>, where the theme resolves its :root font properties.
+const dmSans = localFont({
+  src: "./fonts/dm-sans-latin-wght-normal.woff2",
+  weight: "100 1000",
+  variable: "--font-dm-sans",
   display: "swap",
+  preload: false,
+});
+
+const inter = localFont({
+  src: "./fonts/inter-latin-wght-normal.woff2",
+  weight: "100 900",
+  variable: "--font-inter",
+  display: "swap",
+  preload: false,
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -119,15 +92,19 @@ export default async function RootLayout({
   ${colors.accentTeal ? `--color-accent-teal: ${colors.accentTeal};` : ""}
   ${colors.accentPink ? `--color-accent-pink: ${colors.accentPink};` : ""}
   ${colors.bgDark ? `--color-bg-dark: ${colors.bgDark};` : ""}
-  --font-display: var(--font-aptos), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-body: var(--font-aptos), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }`
     : null;
 
+  const typography = content.brand?.typography;
+  const fontClasses = [
+    typography?.displayFont === "DM Sans" && dmSans.variable,
+    typography?.bodyFont === "Inter" && inter.variable,
+  ].filter(Boolean).join(" ");
+
   return (
-    <html lang="en">
+    <html lang="en" className={fontClasses || undefined}>
       <head>{brandStyle && <style dangerouslySetInnerHTML={{ __html: brandStyle }} />}</head>
-      <body className={`${aptos.variable} antialiased`}>
+      <body className="antialiased">
         {demo ? <LocalDemo>{children}</LocalDemo> : <><AttributionCapture />{children}</>}
       </body>
     </html>

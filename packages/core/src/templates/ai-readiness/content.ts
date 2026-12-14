@@ -209,8 +209,8 @@ export const aiReadinessContent: TemplateContent = {
       surface: "#f8fafc",
     },
     typography: {
-      displayFont: "Aptos",
-      bodyFont: "Aptos",
+      displayFont: "DM Sans",
+      bodyFont: "Inter",
     },
   },
 

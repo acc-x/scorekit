@@ -106,6 +106,20 @@ async function scenario(browser, { template, prefix, total, band, title, width }
     });
     try {
       await page.goto(base + "/quiz");
+      // Check the actual faces used by the browser. A successful download
+      // alone does not prove that a :root font token resolves correctly.
+      const heading = page.locator(".flow-panel-body h1, .flow-panel-body h2").first();
+      await heading.waitFor();
+      const fonts = await heading.evaluate(async node => {
+        await document.fonts.ready;
+        const family = element => getComputedStyle(element).fontFamily.split(",")[0].replace(/["']/g, "");
+        const loaded = [...document.fonts].filter(face => face.status === "loaded")
+          .map(face => face.family.replace(/["']/g, ""));
+        return { heading: family(node), body: family(document.body), loaded };
+      });
+      assert.match(fonts.heading, /dm\s*sans/i);
+      assert.match(fonts.body, /inter/i);
+      assert.ok(fonts.loaded.includes(fonts.heading) && fonts.loaded.includes(fonts.body));
       await answerAll(page, total);
       await page.waitForURL(base + "/email");
       const [response] = await Promise.all([
